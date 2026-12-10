@@ -24,6 +24,19 @@ runtime does not have control routes in its OpenAPI document. The initial contro
 profile has no remote-user authentication layer and must not be exposed directly to
 the public internet.
 
+## External semantic-document presentation
+
+The independently locked service under `python/` retrieves the authoritative
+`projectkoios.docs.semantic-document:v1` wire profile from a configured external owner
+API and returns deterministic safe HTML at
+`GET /api/semantic-documents/{document_id}/html`. Its Python implementation and tests
+use the repository-standard `python/src` and `python/test` layout.
+
+This service is isolated from the legacy API dependency environment. It does not install
+Applications, Ingestion, Search, Simulations, or old References consumers, and it never
+reconstructs semantic content from transcript page text. The route remains control-only;
+public routing, publication, release, and deployment require separate authorization.
+
 ## Public course catalog
 
 `GET /api/courses` returns only public-safe course identity and migration-status
