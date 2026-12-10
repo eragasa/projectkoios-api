@@ -1,0 +1,63 @@
+[project]
+name = "projectkoios-semantic-document-api"
+version = "0.1.0"
+description = "Control-only external HTML delivery for authoritative semantic documents"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "Apache-2.0"
+authors = [
+    { name = "Eugene Ragasa", email = "eugene@projectkoios.com" },
+]
+dependencies = [
+    "fastapi>=0.141,<1",
+    "projectkoios==0.2.1",
+    "projectkoios-rendering==0.1.0",
+    "uvicorn[standard]>=0.54,<1",
+]
+
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["projectkoios.semantic_document_api*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+"projectkoios.semantic_document_api" = ["py.typed"]
+
+[project.optional-dependencies]
+dev = [
+    "httpx2>=2.13,<3",
+    "mypy>=2.3,<3",
+    "pytest>=9.1,<10",
+    "ruff>=0.16,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["projectkoios"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+explicit_package_bases = true
+files = ["src/projectkoios/semantic_document_api", "test"]
+mypy_path = "src"
+
+[tool.uv.sources]
+projectkoios = { git = "https://github.com/eragasa/projectkoios.git", rev = "3ed348bb2dfd06ed5795ee2da836844007410035" }
+projectkoios-rendering = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "b2892fb5347696ff24586456c19f4b17315fac49", subdirectory = "packages/rendering" }

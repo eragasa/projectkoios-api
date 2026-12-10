@@ -194,3 +194,46 @@ jobs:
       - name: GitHubTask 17 · Run tests
         working-directory: projectkoios-api
         run: .venv/bin/python -m pytest -q
+
+  semantic-document-api:
+    name: Semantic document API
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: GitHubTask 18 · Check out API repository
+        uses: actions/checkout@de0fac2e4500dabe0009a75b74a5f05401eb857f # v6.0.2
+        with:
+          path: projectkoios-api
+          persist-credentials: false
+
+      - name: GitHubTask 19 · Install locked Python toolchain
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          version: "0.11.25"
+          python-version: "3.14"
+          working-directory: projectkoios-api/python
+          enable-cache: false
+
+      - name: GitHubTask 20 · Synchronize isolated semantic-document service
+        working-directory: projectkoios-api/python
+        run: uv sync --locked --extra dev
+
+      - name: GitHubTask 21 · Check semantic-document formatting
+        working-directory: projectkoios-api/python
+        run: .venv/bin/python -m ruff format --check src test
+
+      - name: GitHubTask 22 · Lint semantic-document service
+        working-directory: projectkoios-api/python
+        run: .venv/bin/python -m ruff check src test
+
+      - name: GitHubTask 23 · Type-check semantic-document service
+        working-directory: projectkoios-api/python
+        run: .venv/bin/python -m mypy
+
+      - name: GitHubTask 24 · Test semantic-document service
+        working-directory: projectkoios-api/python
+        run: .venv/bin/python -m pytest -q
+
+      - name: GitHubTask 25 · Build semantic-document service
+        working-directory: projectkoios-api/python
+        run: uv build
