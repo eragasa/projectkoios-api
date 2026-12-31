@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from fastapi import FastAPI
 from projectkoios.agent.organizer import OrganizerCatalog
 from projectkoios.api.citation_documents import (
@@ -73,6 +75,9 @@ from projectkoios.api.transcripts import (
 )
 from projectkoios.runtime import ProjectKoiosServices, create_services
 
+if TYPE_CHECKING:
+    from projectkoios.references.resolution import ConsumerReferenceResolver
+
 
 class ProjectKoiosApp:
     def __init__(
@@ -88,6 +93,7 @@ class ProjectKoiosApp:
         course_reference_authority: (
             CourseReferenceAuthorityHttpActionsCreateResult | None
         ) = None,
+        consumer_reference_resolver: ConsumerReferenceResolver | None = None,
     ) -> None:
         self.configuration = configuration or ProjectKoiosAppConfiguration()
         self.courses = PublicCourseRepository(
@@ -168,6 +174,55 @@ class ProjectKoiosApp:
                         ),
                     )
                 )
+            reference_resolver = consumer_reference_resolver
+            resolution_configuration = (
+                self.configuration.consumer_reference_resolution
+            )
+            if (
+                reference_resolver is None
+                and resolution_configuration.database_root is not None
+            ):
+                from projectkoios.references.adapters.sql.sqlite.reference_resolution_snapshot_store import (  # noqa: E501
+                    SqliteConsumerReferenceResolutionSnapshotStore,
+                )
+                from projectkoios.references.enrichment import CrossrefClient
+                from projectkoios.references.filesystem.root.capability import (
+                    AuthorizedRoot,
+                )
+                from projectkoios.references.filesystem.root.preflight.storage import (  # noqa: E501
+                    RootStorageClass,
+                )
+                from projectkoios.references.openalex import (
+                    create_openalex_works_provider,
+                )
+                from projectkoios.references.resolution import (
+                    PersistedConsumerReferenceResolver,
+                    ProviderBackedConsumerReferenceResolver,
+                )
+
+                provider_resolver = ProviderBackedConsumerReferenceResolver(
+                    metadata_provider=CrossrefClient(
+                        mailto=resolution_configuration.crossref_mailto
+                    ),
+                    openalex_provider=create_openalex_works_provider(
+                        api_key=resolution_configuration.openalex_api_key
+                    ),
+                )
+                database_root = AuthorizedRoot.create(
+                    path=resolution_configuration.database_root.expanduser(),
+                    label="consumer reference resolution database root",
+                    root_alias="consumer-reference-resolution-database",
+                    storage_class=RootStorageClass.LOCAL,
+                )
+                snapshot_store = SqliteConsumerReferenceResolutionSnapshotStore(
+                    database_root=database_root,
+                    database_name=resolution_configuration.database_name,
+                )
+                snapshot_store.initialize()
+                reference_resolver = PersistedConsumerReferenceResolver(
+                    resolver=provider_resolver,
+                    repository=snapshot_store,
+                )
             self._register_control_routes(
                 services,
                 github_tasks,
@@ -177,6 +232,7 @@ class ProjectKoiosApp:
                 citation_documents,
                 project_reference_intake_provider,
                 authority_actions,
+                reference_resolver,
             )
 
     def _register_control_routes(
@@ -191,6 +247,7 @@ class ProjectKoiosApp:
         course_reference_authority: (
             CourseReferenceAuthorityHttpActionsCreateResult
         ),
+        consumer_reference_resolver: ConsumerReferenceResolver | None,
     ) -> None:
         control_services = services or create_services(self.configuration)
         citation_review = self.configuration.citation_review
@@ -273,6 +330,15 @@ class ProjectKoiosApp:
         self.app.include_router(
             create_course_reference_authority_router(course_reference_authority)
         )
+        from projectkoios.api.routers.consumer_reference_resolution import (
+            create_consumer_reference_resolution_router,
+        )
+
+        self.app.include_router(
+            create_consumer_reference_resolution_router(
+                consumer_reference_resolver
+            )
+        )
 
     @classmethod
     def create_app(
@@ -288,6 +354,7 @@ class ProjectKoiosApp:
         course_reference_authority: (
             CourseReferenceAuthorityHttpActionsCreateResult | None
         ) = None,
+        consumer_reference_resolver: ConsumerReferenceResolver | None = None,
     ) -> FastAPI:
         projectkoios_app = cls(
             configuration=configuration,
@@ -299,5 +366,6 @@ class ProjectKoiosApp:
             citation_documents=citation_documents,
             project_reference_intake=project_reference_intake,
             course_reference_authority=course_reference_authority,
+            consumer_reference_resolver=consumer_reference_resolver,
         )
         return projectkoios_app.app

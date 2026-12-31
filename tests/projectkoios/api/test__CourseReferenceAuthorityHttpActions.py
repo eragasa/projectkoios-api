@@ -90,7 +90,9 @@ from projectkoios.references.courses.transport.queue import (
     CourseReferenceQueueTransportActionizer,
     CourseReferenceQueueTransportResult,
 )
-from projectkoios.references.path_safety import RootStorageClass
+from projectkoios.references.filesystem.root.preflight.storage import (
+    RootStorageClass,
+)
 
 
 def _cid(kind: str, value: str) -> str:

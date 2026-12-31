@@ -9,6 +9,7 @@ from projectkoios.api.provider_boundary import (
     MalformedProviderProjection,
     invoke_provider,
 )
+from projectkoios.api.provider_errors import ProviderRequestConflict
 from projectkoios.api.routers.transcript_review import (
     create_transcript_review_router,
 )
@@ -74,6 +75,15 @@ def test__provider_boundary__preserves_declared_malformed_projection() -> None:
 
 def _raise_error(error: Exception) -> None:
     raise error
+
+
+def test__provider_boundary__preserves_declared_request_conflict() -> None:
+    error = ProviderRequestConflict("private conflict detail")
+
+    with pytest.raises(ProviderRequestConflict) as caught:
+        invoke_provider(lambda: _raise_error(error))
+
+    assert caught.value is error
 
 
 def test__transcript_boundary__maps_runtime_errors_without_detail() -> None:

@@ -108,7 +108,10 @@ from projectkoios.applications.pdf_corpus_ingestion import (
     append_human_equation_revision,
     project_equation_review_queue,
 )
-from projectkoios.references import AuthorizedRoot, RootStorageClass
+from projectkoios.references.filesystem.root.capability import AuthorizedRoot
+from projectkoios.references.filesystem.root.preflight.storage import (
+    RootStorageClass,
+)
 
 _MAX_REGION_BYTES = 20_000_000
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")

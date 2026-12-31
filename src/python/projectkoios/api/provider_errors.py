@@ -7,3 +7,7 @@ class ProviderUnavailable(RuntimeError):
 
 class ProjectionNotFound(LookupError):
     """An owner adapter has no projection for the requested identity."""
+
+
+class ProviderRequestConflict(ValueError):
+    """An idempotent provider request conflicts with prior owner state."""

@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,13 +21,13 @@ from projectkoios.api.openapi import (
     combined_openapi_schema,
 )
 
-_REPOSITORY_ROOT = Path(__file__).parents[3]
 _EXPECTED_PATHS = {
     "/",
     "/health",
     "/api/courses",
     "/api/projects",
     "/api/publications",
+    "/api/control/reference-resolutions",
     "/search",
     "/project-reference-intake/ksdft2effmass/missing-pdfs",
     ("/project-reference-intake/ksdft2effmass/missing-pdfs/{citekey}/document"),
@@ -90,6 +91,7 @@ def test__combined_openapi__has_exact_integrated_paths_and_methods() -> None:
                 "{citekey}/document"
             ): {"post"},
             "/search": {"post"},
+            "/api/control/reference-resolutions": {"post"},
         }
     )
     observed_methods = {
@@ -97,6 +99,54 @@ def test__combined_openapi__has_exact_integrated_paths_and_methods() -> None:
         for path, item in schema["paths"].items()
     }
     assert observed_methods == expected_methods
+
+
+def test__combined_openapi__publishes_consumer_resolution_contract() -> None:
+    schema = combined_openapi_schema()
+    operation = schema["paths"]["/api/control/reference-resolutions"]["post"]
+    models = schema["components"]["schemas"]
+
+    assert operation["requestBody"]["content"]["application/json"][
+        "schema"
+    ] == {
+        "$ref": ("#/components/schemas/ConsumerReferenceResolutionRequestModel")
+    }
+    assert operation["responses"]["200"]["content"]["application/json"][
+        "schema"
+    ] == {"$ref": "#/components/schemas/ConsumerReferenceResolutionResponse"}
+    for code in ("409", "422", "500", "502", "503"):
+        assert operation["responses"][code]["content"]["application/json"][
+            "schema"
+        ] == {"$ref": "#/components/schemas/ApiErrorResponse"}
+
+    request = models["ConsumerReferenceResolutionRequestModel"]
+    assert request["additionalProperties"] is False
+    assert request["properties"]["lookup_kind"]["enum"] == ["doi", "query"]
+    assert set(request["required"]) == {
+        "consumer_scope_id",
+        "consumer_context_id",
+        "lookup_kind",
+        "lookup_value",
+        "idempotency_key",
+    }
+
+    response = models["ConsumerReferenceResolutionResponse"]
+    assert response["additionalProperties"] is False
+    assert response["properties"]["authority_status"]["const"] == (
+        "not-reviewed"
+    )
+    assert response["properties"]["contract_id"]["const"] == (
+        "projectkoios.references.consumer-reference-resolution"
+    )
+    candidates = models["ReferenceResolutionCandidatesTuple"]
+    assert candidates["properties"]["__projectkoios_type__"]["const"] == (
+        "tuple"
+    )
+    assert candidates["properties"]["items"]["maxItems"] == 100
+    authors = models["ReferenceResolutionAuthorsTuple"]
+    assert authors["properties"]["items"]["maxItems"] == 1_024
+    reasons = models["ReferenceResolutionReasonsTuple"]
+    assert reasons["properties"]["items"]["maxItems"] == 2
 
 
 def test__combined_openapi__preserves_organizer_event_contracts() -> None:
@@ -590,11 +640,20 @@ def test__combined_openapi__publishes_course_reference_authority_contract() -> (
         assert private_name not in encoded
 
 
-def test__combined_openapi__is_deterministic_and_committed() -> None:
+def test__combined_openapi__is_deterministic_and_committed(
+    *, repository_root: Path
+) -> None:
+    """Compare two renders to committed bytes, not live provider behavior.
+
+    Parameters
+    ----------
+    repository_root
+        API checkout containing the versioned CONTROL schema.
+    """
     first = combined_openapi_bytes()
     second = combined_openapi_bytes()
     generated = (
-        _REPOSITORY_ROOT / "openapi" / "control.openapi.json"
+        repository_root / "openapi" / "control.openapi.json"
     ).read_bytes()
 
     assert first == second
@@ -666,6 +725,7 @@ def test__public_openapi__keeps_control_contracts_absent() -> None:
     assert {"/api/courses", "/api/projects", "/api/publications"} <= paths
     assert (
         not {
+            "/api/control/reference-resolutions",
             "/equation-reviews",
             "/github/tasks",
             "/organizer/status",
@@ -676,98 +736,167 @@ def test__public_openapi__keeps_control_contracts_absent() -> None:
     )
 
 
-def test__pdf_corpus_owners__have_narrow_locked_dependency_seam() -> None:
-    project = tomllib.loads(
-        (_REPOSITORY_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    )
-    lock = tomllib.loads(
-        (_REPOSITORY_ROOT / "uv.lock").read_text(encoding="utf-8")
-    )
-    dependencies = project["project"]["dependencies"]
-    extra = project["project"]["optional-dependencies"][
-        "equation-review-control"
-    ]
-    development = project["project"]["optional-dependencies"]["dev"]
-    sources = project["tool"]["uv"]["sources"]
-    locked_names = {package["name"] for package in lock["package"]}
-    workflow = (_REPOSITORY_ROOT / ".github/workflows/ci.yml").read_text(
-        encoding="utf-8"
-    )
-    ci_document = (_REPOSITORY_ROOT / "docs/ci.md").read_text(encoding="utf-8")
+class TestOwnerDependencyGraph:
+    """Own exact dependency-graph provenance assertions."""
 
-    assert "projectkoios-agent==0.0.0" in dependencies
-    assert not any(
-        dependency.startswith("projectkoios-simulations")
-        for dependency in dependencies
-    )
-    assert extra == [
-        "projectkoios-applications[pdf-corpus]==0.1.0.dev0",
-    ]
-    assert "projectkoios-ingestion[pdf]==0.0.0" in development
-    assert "projectkoios-simulations" not in sources
-    assert sources["projectkoios"] == {
-        "git": "https://github.com/eragasa/projectkoios.git",
-        "rev": "233f36900b9b44c943ecc5e27f2968ad4bee97ad",
-    }
-    assert sources["projectkoios-ingestion"] == {
-        "git": "https://github.com/eragasa/projectkoios-ingestion.git",
-        "rev": "30db4756049b762ec6ea9962d205424a66d699e3",
-    }
-    assert sources["projectkoios-courses"] == {
-        "git": "https://github.com/eragasa/projectkoios-courses.git",
-        "rev": "74174dc698a2a7c7d0ee09d80ea39a867d02fe62",
-    }
-    assert sources["projectkoios-references"] == {
-        "git": "https://github.com/eragasa/projectkoios-references.git",
-        "rev": "1a7a0066b0116661c8bb688d494865d6e8797e0f",
-    }
-    assert sources["projectkoios-applications"] == {
-        "path": "../projectkoios-applications",
-        "editable": False,
-    }
-    assert not {"projectkoios-simulations", "physkit"} & locked_names
-    assert "Check out published applications owner" in workflow
-    assert "781bdb58ce8ce7a4860edc66abaf190b42c91236" in workflow
-    assert "de6257c720fa73caff21b393af4a3fb4858fd617" in workflow
-    assert "30db4756049b762ec6ea9962d205424a66d699e3" in workflow
-    assert "dd171a3ea215d70bd0852fa4c50ff6e26291ded5" in workflow
-    assert "233f36900b9b44c943ecc5e27f2968ad4bee97ad" in workflow
-    assert "b7c3ffd23086e7ef184c990267d48a56dd87282b" in workflow
-    assert "88c37990fd37650b3091b2cb2f605a589ab624f4" in workflow
-    assert "b102469ba33bc6c677ac93d1186a72b1496f5bc8" in workflow
-    assert "path: projectkoios-public-catalogs" in workflow
-    assert "sparse-checkout: public" in workflow
-    assert 'root = Path("../projectkoios-public-catalogs/public")' in workflow
-    assert "74174dc698a2a7c7d0ee09d80ea39a867d02fe62" in workflow
-    assert "83766ad879a26241d5b79a9dbd544f3dd4fdb6a3" in workflow
-    assert "1a7a0066b0116661c8bb688d494865d6e8797e0f" in workflow
-    assert "033a2ba752213d6389c9f458819cc01b036b8bbb" in workflow
-    for identity in (
-        "781bdb58ce8ce7a4860edc66abaf190b42c91236",
-        "de6257c720fa73caff21b393af4a3fb4858fd617",
-        "30db4756049b762ec6ea9962d205424a66d699e3",
-        "dd171a3ea215d70bd0852fa4c50ff6e26291ded5",
-        "233f36900b9b44c943ecc5e27f2968ad4bee97ad",
-        "b7c3ffd23086e7ef184c990267d48a56dd87282b",
-        "88c37990fd37650b3091b2cb2f605a589ab624f4",
-        "b102469ba33bc6c677ac93d1186a72b1496f5bc8",
-        "74174dc698a2a7c7d0ee09d80ea39a867d02fe62",
-        "83766ad879a26241d5b79a9dbd544f3dd4fdb6a3",
-        "1a7a0066b0116661c8bb688d494865d6e8797e0f",
-        "033a2ba752213d6389c9f458819cc01b036b8bbb",
-        "be60640bec4fe15cc88b24161545eb1027ffbd2e",
-        "d386a1744f79463fd7cd0b3087ee5fc361e0f7d5",
-    ):
-        assert identity in ci_document
-    assert "f926778101e3d74b420f8e1e4189cf2f5d939b6a" not in ci_document
-    assert "e531cff8f65422d9c0cfab5aaa903c1ebdd778c0" in workflow
-    assert workflow.index("Check out published applications owner") < (
-        workflow.index("Verify locked applications owner")
-    )
-    assert "projectkoios-simulations" not in workflow
+    def test__dependency_graph__uses_atomic_current_owner_revisions(
+        self, *, repository_root: Path
+    ) -> None:
+        """Check the manifest, lock, CI and docs against exact owner pins.
+
+        Parameters
+        ----------
+        repository_root
+            Active API checkout containing the four consumer artifacts.
+
+        Notes
+        -----
+        This is repository provenance and software-verification evidence. It
+        does not establish deployment, authentication, live scope, scientific
+        correctness, or human acceptance.
+        """
+
+        project: dict[str, Any] = tomllib.loads(
+            (repository_root / "pyproject.toml").read_text(encoding="utf-8")
+        )
+        lock: dict[str, Any] = tomllib.loads(
+            (repository_root / "uv.lock").read_text(encoding="utf-8")
+        )
+        dependencies: list[str] = project["project"]["dependencies"]
+        extra: list[str] = project["project"]["optional-dependencies"][
+            "equation-review-control"
+        ]
+        development: list[str] = project["project"]["optional-dependencies"][
+            "dev"
+        ]
+        sources: dict[str, dict[str, Any]] = project["tool"]["uv"]["sources"]
+        locked_names: set[str] = {
+            package["name"] for package in lock["package"]
+        }
+        workflow: str = (
+            repository_root / ".github/workflows/ci.yml"
+        ).read_text(encoding="utf-8")
+        ci_document: str = (repository_root / "docs/ci.md").read_text(
+            encoding="utf-8"
+        )
+
+        assert "projectkoios==0.2.1" in dependencies
+        assert "projectkoios-agent==0.0.0" in dependencies
+        assert "projectkoios-integration-pybtex==0.0.0" in dependencies
+        assert "projectkoios-integration-pybtex" in locked_names
+        assert not any(
+            dependency.startswith("projectkoios-simulations")
+            for dependency in dependencies
+        )
+        assert extra == [
+            "projectkoios-applications[pdf-corpus]==0.1.0.dev0",
+        ]
+        assert "projectkoios-ingestion[pdf]==0.0.0" in development
+        assert "projectkoios-simulations" not in sources
+        assert sources["projectkoios"] == {
+            "git": "https://github.com/eragasa/projectkoios.git",
+            "rev": "44c809723a1e073970b9698a4d998e9c62901f6a",
+        }
+        assert sources["projectkoios-applications"] == {
+            "git": ("https://github.com/eragasa/projectkoios-applications.git"),
+            "rev": "c57124fc2063486bb846c4c2205235d63fb1bc57",
+        }
+        assert sources["projectkoios-ingestion"] == {
+            "git": "https://github.com/eragasa/projectkoios-references.git",
+            "rev": "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
+            "subdirectory": "packages/ingestion",
+        }
+        assert sources["projectkoios-references"] == {
+            "git": "https://github.com/eragasa/projectkoios-references.git",
+            "rev": "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
+        }
+        assert sources["projectkoios-integration-pybtex"] == {
+            "git": "https://github.com/eragasa/projectkoios-references.git",
+            "rev": "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
+            "subdirectory": "python/distributions/pybtex",
+        }
+        assert sources["projectkoios-search"] == {
+            "git": "https://github.com/eragasa/projectkoios-references.git",
+            "rev": "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
+            "subdirectory": "packages/search",
+        }
+        assert sources["projectkoios-courses"] == {
+            "git": "https://github.com/eragasa/projectkoios-courses.git",
+            "rev": "74174dc698a2a7c7d0ee09d80ea39a867d02fe62",
+        }
+        for name in (
+            "projectkoios",
+            "projectkoios-applications",
+            "projectkoios-courses",
+            "projectkoios-references",
+            "projectkoios-integration-pybtex",
+            "projectkoios-ingestion",
+            "projectkoios-search",
+        ):
+            source = sources[name]
+            revision = source["rev"]
+            subdirectory = source.get("subdirectory")
+            prefix = (
+                "subdirectory=" + subdirectory.replace("/", "%2F") + "&"
+                if subdirectory
+                else ""
+            )
+            assert [
+                package["source"]
+                for package in lock["package"]
+                if package["name"] == name
+            ] == [{"git": f"{source['git']}?{prefix}rev={revision}#{revision}"}]
+        assert not {"projectkoios-simulations", "physkit"} & locked_names
+        assert "Check out published applications owner" in workflow
+        assert 'root = Path("../projectkoios/public")' in workflow
+        assert "projectkoios-public-catalogs" not in workflow
+        assert "projectkoios-ingestion.git" not in workflow
+        assert "repository: eragasa/projectkoios-search" not in workflow
+
+        identities: tuple[str, ...] = (
+            "c57124fc2063486bb846c4c2205235d63fb1bc57",
+            "9617d96e6baca5b53f71c10845d786a58119b6c0",
+            "44c809723a1e073970b9698a4d998e9c62901f6a",
+            "430c31529f6c84d4ba468c8bfabbc10f45b2c996",
+            "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
+            "d56473de298cd2f61441a9c6f060aa844906754c",
+            "e531cff8f65422d9c0cfab5aaa903c1ebdd778c0",
+            "84b9182d5fffc594bae6520de49e77ee7e535cf8",
+            "21820e9fb06306960187cd5853c8b5da45bdcd55",
+            "8929f22f2753e027d2ca0af4c135b18edd8c7fe3",
+            "74174dc698a2a7c7d0ee09d80ea39a867d02fe62",
+            "83766ad879a26241d5b79a9dbd544f3dd4fdb6a3",
+        )
+        for identity in identities:
+            assert identity in workflow
+            assert identity in ci_document
+
+        retired_identities: tuple[str, ...] = (
+            "781bdb58ce8ce7a4860edc66abaf190b42c91236",
+            "30db4756049b762ec6ea9962d205424a66d699e3",
+            "233f36900b9b44c943ecc5e27f2968ad4bee97ad",
+            "1a7a0066b0116661c8bb688d494865d6e8797e0f",
+        )
+        for identity in retired_identities:
+            assert identity not in workflow
+            assert identity not in ci_document
+
+        assert workflow.index("Check out published applications owner") < (
+            workflow.index("Verify locked applications owner")
+        )
+        assert "projectkoios-simulations" not in workflow
 
 
-def test__configured_control__imports_pdf_corpus_without_simulations() -> None:
+def test__configured_control__imports_pdf_corpus_without_simulations(
+    *, repository_root: Path
+) -> None:
+    """Check optional owner startup while blocking simulation imports.
+
+    Parameters
+    ----------
+    repository_root
+        Working directory for the isolated import probe, not a real PDF store.
+    """
     environment = dict(os.environ)
     script = """
 import sys
@@ -819,7 +948,7 @@ assert not any(
 
     completed = subprocess.run(
         [sys.executable, "-c", script],
-        cwd=_REPOSITORY_ROOT,
+        cwd=repository_root,
         env=environment,
         check=False,
         capture_output=True,
@@ -830,8 +959,17 @@ assert not any(
     assert completed.returncode == 0, completed.stderr
 
 
-def test__public_startup__does_not_import_applications_owner_chain() -> None:
-    source_root = _REPOSITORY_ROOT / "src" / "python"
+def test__public_startup__does_not_import_applications_owner_chain(
+    *, repository_root: Path
+) -> None:
+    """Run PUBLIC startup with an import guard, without serving requests.
+
+    Parameters
+    ----------
+    repository_root
+        Source tree for the probe that must not load Applications.
+    """
+    source_root = repository_root / "src" / "python"
     environment = dict(os.environ)
     environment["PYTHONPATH"] = str(source_root)
     script = """
@@ -867,7 +1005,7 @@ assert not any(
 
     completed = subprocess.run(
         [sys.executable, "-c", script],
-        cwd=_REPOSITORY_ROOT,
+        cwd=repository_root,
         env=environment,
         check=False,
         capture_output=True,
@@ -878,8 +1016,17 @@ assert not any(
     assert completed.returncode == 0, completed.stderr
 
 
-def test__equation_and_transcript_boundaries_have_no_owner_imports() -> None:
-    source_root = _REPOSITORY_ROOT / "src" / "python" / "projectkoios" / "api"
+def test__equation_and_transcript_boundaries_have_no_owner_imports(
+    *, repository_root: Path
+) -> None:
+    """Check listed boundary modules for direct owner dependencies.
+
+    Parameters
+    ----------
+    repository_root
+        Source checkout scanned for import text, not dynamic runtime calls.
+    """
+    source_root = repository_root / "src" / "python" / "projectkoios" / "api"
     boundary_paths = [
         source_root / "boundary_models.py",
         source_root / "equation_review" / "boundary.py",

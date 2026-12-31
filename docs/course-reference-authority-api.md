@@ -74,8 +74,12 @@ diagnostics, but the mypy invocation is the authoritative gate.
 This implementation is pinned to the reviewed, published owner commits:
 
 - Courses: `74174dc698a2a7c7d0ee09d80ea39a867d02fe62`
-- References: `1a7a0066b0116661c8bb688d494865d6e8797e0f`
+  (tree `83766ad879a26241d5b79a9dbd544f3dd4fdb6a3`)
+- consolidated References workspace:
+  `c67eff7b7daf73834c8a6bd03a0aa0e8269d8def`
+  (tree `d56473de298cd2f61441a9c6f060aa844906754c`)
 
-Both commits are remotely fetchable ancestors of their merged owner branches.
-`pyproject.toml`, `uv.lock`, and hosted CI use those exact immutable revisions;
-CI also verifies their exact source trees before synchronization.
+Both commits are remotely fetchable owner revisions. `pyproject.toml`,
+`uv.lock`, and hosted CI use those exact immutable revisions; CI verifies their
+exact source trees before synchronization. The References revision is also the
+atomic source for its workspace-owned Ingestion and Search packages.

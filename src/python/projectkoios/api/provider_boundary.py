@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from projectkoios.api.provider_errors import (
     ProjectionNotFound,
+    ProviderRequestConflict,
     ProviderUnavailable,
 )
 from pydantic import BaseModel, ValidationError
@@ -24,6 +25,7 @@ def invoke_provider[ValueT](call: Callable[[], ValueT]) -> ValueT:
         return call()
     except (
         ProjectionNotFound,
+        ProviderRequestConflict,
         ProviderUnavailable,
         MalformedProviderProjection,
         UnexpectedProviderFailure,

@@ -12,31 +12,33 @@ from projectkoios.api.project_reference_intake import (
 from projectkoios.api.project_reference_intake_owner import (
     ConfiguredProjectReferenceIntakeOwner,
 )
-from projectkoios.references.adapters.bibliography import (
-    pybtex_metadata_reader,
-)
 from projectkoios.references.adapters.sql.sqlite import (
     document_reference_store,
 )
-from projectkoios.references.document_reference.bibliography.record import (
+from projectkoios.references.document.reference.bibliography.metadata import (
+    bibtex,
+)
+from projectkoios.references.document.reference.bibliography.record import (
     ReferenceRecord,
 )
-from projectkoios.references.document_reference.collections.collection import (
+from projectkoios.references.document.reference.collections.collection import (
     ReferenceCollection,
 )
-from projectkoios.references.document_reference.collections.membership import (
+from projectkoios.references.document.reference.collections.membership import (
     ReferenceCollectionMembership,
 )
-from projectkoios.references.document_reference.collections.pdf_requirement import (  # noqa: E501
+from projectkoios.references.document.reference.collections.pdf.requirement import (  # noqa: E501
     PdfRequirement,
 )
-from projectkoios.references.path_safety.preflight import RootStorageClass
-from projectkoios.references.path_safety.root import AuthorizedRoot
+from projectkoios.references.filesystem.root.capability import AuthorizedRoot
+from projectkoios.references.filesystem.root.preflight.storage import (
+    RootStorageClass,
+)
 
 
-def _root(path: Path, *, alias: str) -> AuthorizedRoot:
+def _root(*, path: Path, alias: str) -> AuthorizedRoot:
     return AuthorizedRoot.create(
-        path,
+        path=path,
         label=alias,
         root_alias=alias,
         storage_class=RootStorageClass.LOCAL,
@@ -46,14 +48,20 @@ def _root(path: Path, *, alias: str) -> AuthorizedRoot:
 def test__configured_project_reference_intake_owner__lists_receives_and_binds(
     tmp_path: Path,
 ) -> None:
+    """Verify missing metadata and an explicit binding for a synthetic entry.
+
+    Parameters
+    ----------
+    tmp_path
+        Isolated store roots. The supplied BibTeX fields and byte count are
+        the expected projection; no actual project document is transferred.
+    """
     database_root = tmp_path / "database"
     object_root = tmp_path / "objects"
     store = document_reference_store.SqliteDocumentReferenceStore(
-        database_root=_root(database_root, alias="database"),
+        database_root=_root(path=database_root, alias="database"),
         database_name="references.sqlite3",
-        metadata_reader=(
-            pybtex_metadata_reader.PybtexBibliographyMetadataReader()
-        ),
+        metadata_builder=bibtex.BibtexReferenceDisplayMetadataBuilder(),
     )
     store.initialize()
     store.record_reference(
@@ -113,14 +121,20 @@ def test__configured_project_reference_intake_owner__lists_receives_and_binds(
 def test__configured_project_reference_intake_owner__reports_received_unbound(
     tmp_path: Path,
 ) -> None:
+    """Require two receipts but only one binding for conflicting PDF bytes.
+
+    Parameters
+    ----------
+    tmp_path
+        Synthetic local roots. Independent row counts check the receipt and
+        binding distinction, not the scientific content of either object.
+    """
     database_root = tmp_path / "database"
     object_root = tmp_path / "objects"
     store = document_reference_store.SqliteDocumentReferenceStore(
-        database_root=_root(database_root, alias="database"),
+        database_root=_root(path=database_root, alias="database"),
         database_name="references.sqlite3",
-        metadata_reader=(
-            pybtex_metadata_reader.PybtexBibliographyMetadataReader()
-        ),
+        metadata_builder=bibtex.BibtexReferenceDisplayMetadataBuilder(),
     )
     store.initialize()
     store.record_reference(

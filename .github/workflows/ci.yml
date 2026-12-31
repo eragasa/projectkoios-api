@@ -33,58 +33,29 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: eragasa/projectkoios-applications
-          ref: 781bdb58ce8ce7a4860edc66abaf190b42c91236
+          ref: c57124fc2063486bb846c4c2205235d63fb1bc57
           path: projectkoios-applications
           persist-credentials: false
 
       - name: GitHubTask 03 · Verify locked applications owner
         working-directory: projectkoios-applications
         run: |
-          test "$(git rev-parse HEAD)" = "781bdb58ce8ce7a4860edc66abaf190b42c91236"
-          test "$(git rev-parse HEAD^{tree})" = "de6257c720fa73caff21b393af4a3fb4858fd617"
+          test "$(git rev-parse HEAD)" = "c57124fc2063486bb846c4c2205235d63fb1bc57"
+          test "$(git rev-parse HEAD^{tree})" = "9617d96e6baca5b53f71c10845d786a58119b6c0"
 
-      - name: GitHubTask 04 · Check out locked ingestion dependency
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: eragasa/projectkoios-ingestion
-          ref: 30db4756049b762ec6ea9962d205424a66d699e3
-          path: projectkoios-ingestion
-          persist-credentials: false
-
-      - name: GitHubTask 04a · Verify locked ingestion dependency
-        working-directory: projectkoios-ingestion
-        run: |
-          test "$(git rev-parse HEAD)" = "30db4756049b762ec6ea9962d205424a66d699e3"
-          test "$(git rev-parse HEAD^{tree})" = "dd171a3ea215d70bd0852fa4c50ff6e26291ded5"
-
-      - name: GitHubTask 05 · Check out locked Project Koios core
+      - name: GitHubTask 04 · Check out locked Project Koios core
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: eragasa/projectkoios
-          ref: 233f36900b9b44c943ecc5e27f2968ad4bee97ad
+          ref: 44c809723a1e073970b9698a4d998e9c62901f6a
           path: projectkoios
           persist-credentials: false
 
-      - name: GitHubTask 05a · Verify locked Project Koios core
+      - name: GitHubTask 04a · Verify locked Project Koios core
         working-directory: projectkoios
         run: |
-          test "$(git rev-parse HEAD)" = "233f36900b9b44c943ecc5e27f2968ad4bee97ad"
-          test "$(git rev-parse HEAD^{tree})" = "b7c3ffd23086e7ef184c990267d48a56dd87282b"
-
-      - name: GitHubTask 05b · Check out locked public catalog data
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: eragasa/projectkoios
-          ref: 88c37990fd37650b3091b2cb2f605a589ab624f4
-          path: projectkoios-public-catalogs
-          persist-credentials: false
-          sparse-checkout: public
-
-      - name: GitHubTask 05c · Verify locked public catalog data
-        working-directory: projectkoios-public-catalogs
-        run: |
-          test "$(git rev-parse HEAD)" = "88c37990fd37650b3091b2cb2f605a589ab624f4"
-          test "$(git rev-parse HEAD^{tree})" = "b102469ba33bc6c677ac93d1186a72b1496f5bc8"
+          test "$(git rev-parse HEAD)" = "44c809723a1e073970b9698a4d998e9c62901f6a"
+          test "$(git rev-parse HEAD^{tree})" = "430c31529f6c84d4ba468c8bfabbc10f45b2c996"
 
       - name: GitHubTask 06 · Check out locked organizer owner
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -94,13 +65,11 @@ jobs:
           path: projectkoios-agent
           persist-credentials: false
 
-      - name: GitHubTask 07 · Check out locked search component
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: eragasa/projectkoios-search
-          ref: 686d832acae9abeb72f4575738241e0ed858394f
-          path: projectkoios-search
-          persist-credentials: false
+      - name: GitHubTask 06a · Verify locked organizer owner
+        working-directory: projectkoios-agent
+        run: |
+          test "$(git rev-parse HEAD)" = "e531cff8f65422d9c0cfab5aaa903c1ebdd778c0"
+          test "$(git rev-parse HEAD^{tree})" = "84b9182d5fffc594bae6520de49e77ee7e535cf8"
 
       - name: GitHubTask 08 · Check out locked Obsidian component
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -109,6 +78,12 @@ jobs:
           ref: 21820e9fb06306960187cd5853c8b5da45bdcd55
           path: projectkoios-obsidian
           persist-credentials: false
+
+      - name: GitHubTask 08a · Verify locked Obsidian component
+        working-directory: projectkoios-obsidian
+        run: |
+          test "$(git rev-parse HEAD)" = "21820e9fb06306960187cd5853c8b5da45bdcd55"
+          test "$(git rev-parse HEAD^{tree})" = "8929f22f2753e027d2ca0af4c135b18edd8c7fe3"
 
       - name: GitHubTask 09 · Check out locked Courses owner
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -124,19 +99,19 @@ jobs:
           test "$(git rev-parse HEAD)" = "74174dc698a2a7c7d0ee09d80ea39a867d02fe62"
           test "$(git rev-parse HEAD^{tree})" = "83766ad879a26241d5b79a9dbd544f3dd4fdb6a3"
 
-      - name: GitHubTask 09b · Check out locked References owner
+      - name: GitHubTask 09b · Check out consolidated References owner
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: eragasa/projectkoios-references
-          ref: 1a7a0066b0116661c8bb688d494865d6e8797e0f
+          ref: c67eff7b7daf73834c8a6bd03a0aa0e8269d8def
           path: projectkoios-references
           persist-credentials: false
 
-      - name: GitHubTask 09c · Verify locked References owner
+      - name: GitHubTask 09c · Verify consolidated References owner
         working-directory: projectkoios-references
         run: |
-          test "$(git rev-parse HEAD)" = "1a7a0066b0116661c8bb688d494865d6e8797e0f"
-          test "$(git rev-parse HEAD^{tree})" = "033a2ba752213d6389c9f458819cc01b036b8bbb"
+          test "$(git rev-parse HEAD)" = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def"
+          test "$(git rev-parse HEAD^{tree})" = "d56473de298cd2f61441a9c6f060aa844906754c"
 
       - name: GitHubTask 10 · Install locked Python toolchain
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
@@ -158,7 +133,7 @@ jobs:
           from projectkoios.api.courses import PublicCourseRepository
           from projectkoios.api.projects import PublicProjectRepository
 
-          root = Path("../projectkoios-public-catalogs/public")
+          root = Path("../projectkoios/public")
           courses = PublicCourseRepository(
               root / "course-catalog.json"
           ).list_courses()
@@ -195,18 +170,99 @@ jobs:
         working-directory: projectkoios-api
         run: .venv/bin/python -m pytest -q
 
+      - name: GitHubTask 18 · Build source and wheel artifacts
+        working-directory: projectkoios-api
+        run: uv build
+
+      - name: GitHubTask 19 · Verify fresh installed wheel
+        working-directory: projectkoios-api
+        run: |
+          set -euo pipefail
+          smoke="$RUNNER_TEMP/projectkoios-api-wheel-smoke"
+          rm -rf "$smoke"
+          uv venv --python 3.14 "$smoke"
+          uv pip install --python "$smoke/bin/python" \
+            "projectkoios @ git+https://github.com/eragasa/projectkoios.git@44c809723a1e073970b9698a4d998e9c62901f6a" \
+            "projectkoios-agent @ git+https://github.com/eragasa/projectkoios-agent.git@e531cff8f65422d9c0cfab5aaa903c1ebdd778c0" \
+            "projectkoios-applications[pdf-corpus] @ git+https://github.com/eragasa/projectkoios-applications.git@c57124fc2063486bb846c4c2205235d63fb1bc57" \
+            "projectkoios-courses @ git+https://github.com/eragasa/projectkoios-courses.git@74174dc698a2a7c7d0ee09d80ea39a867d02fe62" \
+            "projectkoios-ingestion[pdf] @ git+https://github.com/eragasa/projectkoios-references.git@c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#subdirectory=packages/ingestion" \
+            "projectkoios-integration-pybtex @ git+https://github.com/eragasa/projectkoios-references.git@c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#subdirectory=python/distributions/pybtex" \
+            "projectkoios-obsidian @ git+https://github.com/eragasa/projectkoios-obsidian.git@21820e9fb06306960187cd5853c8b5da45bdcd55" \
+            "projectkoios-references @ git+https://github.com/eragasa/projectkoios-references.git@c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" \
+            "projectkoios-search @ git+https://github.com/eragasa/projectkoios-references.git@c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#subdirectory=packages/search" \
+            dist/projectkoios_api-0.0.0-py3-none-any.whl
+          cd "$RUNNER_TEMP"
+          "$smoke/bin/python" - <<'PY'
+          from importlib.metadata import distribution, version
+
+          expected = {
+              "projectkoios": "0.2.1",
+              "projectkoios-api": "0.0.0",
+              "projectkoios-applications": "0.1.0.dev0",
+              "projectkoios-ingestion": "0.0.0",
+              "projectkoios-integration-pybtex": "0.0.0",
+              "projectkoios-references": "0.0.0",
+              "projectkoios-search": "0.0.0",
+          }
+          for name, wanted in expected.items():
+              assert version(name) == wanted
+
+          from projectkoios.api.app import ProjectKoiosApp
+          from projectkoios.api.config import (
+              DeploymentProfile,
+              ProjectKoiosAppConfiguration,
+          )
+          from projectkoios.api.equation_review.owner import (
+              ApplicationsEquationReviewOwner,
+          )
+          from projectkoios.api.project_reference_intake_owner import (
+              ConfiguredProjectReferenceIntakeOwner,
+          )
+          from projectkoios.api.routers.consumer_reference_resolution import (
+              create_consumer_reference_resolution_router,
+          )
+          from projectkoios.api.transcript_owner import (
+              ApplicationsTranscriptOwner,
+          )
+          from projectkoios.search.code_search_chunk import CodeSearchChunk
+
+          assert ApplicationsEquationReviewOwner
+          assert ApplicationsTranscriptOwner
+          assert ConfiguredProjectReferenceIntakeOwner
+          assert create_consumer_reference_resolution_router
+          assert CodeSearchChunk
+          public = ProjectKoiosApp.create_app(
+              ProjectKoiosAppConfiguration(
+                  deployment_profile=DeploymentProfile.PUBLIC,
+              )
+          )
+          assert set(public.openapi()["paths"]) == {
+              "/",
+              "/health",
+              "/api/courses",
+              "/api/projects",
+              "/api/publications",
+          }
+          files = {
+              str(file)
+              for file in distribution("projectkoios-api").files or ()
+          }
+          assert "projectkoios/api/citation_document_owner.py" not in files
+          PY
+
   semantic-document-api:
     name: Semantic document API
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: GitHubTask 18 · Check out API repository
+      - name: GitHubTask 20 · Check out API repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           path: projectkoios-api
           persist-credentials: false
 
-      - name: GitHubTask 19 · Install locked Python toolchain
+      - name: GitHubTask 21 · Install locked Python toolchain
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           version: "0.11.25"
@@ -214,26 +270,26 @@ jobs:
           working-directory: projectkoios-api/python
           enable-cache: false
 
-      - name: GitHubTask 20 · Synchronize isolated semantic-document service
+      - name: GitHubTask 22 · Synchronize isolated semantic-document service
         working-directory: projectkoios-api/python
         run: uv sync --locked --extra dev
 
-      - name: GitHubTask 21 · Check semantic-document formatting
+      - name: GitHubTask 23 · Check semantic-document formatting
         working-directory: projectkoios-api/python
         run: .venv/bin/python -m ruff format --check src test
 
-      - name: GitHubTask 22 · Lint semantic-document service
+      - name: GitHubTask 24 · Lint semantic-document service
         working-directory: projectkoios-api/python
         run: .venv/bin/python -m ruff check src test
 
-      - name: GitHubTask 23 · Type-check semantic-document service
+      - name: GitHubTask 25 · Type-check semantic-document service
         working-directory: projectkoios-api/python
         run: .venv/bin/python -m mypy
 
-      - name: GitHubTask 24 · Test semantic-document service
+      - name: GitHubTask 26 · Test semantic-document service
         working-directory: projectkoios-api/python
         run: .venv/bin/python -m pytest -q
 
-      - name: GitHubTask 25 · Build semantic-document service
+      - name: GitHubTask 27 · Build semantic-document service
         working-directory: projectkoios-api/python
         run: uv build
