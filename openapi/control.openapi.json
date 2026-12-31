@@ -516,6 +516,7 @@
       },
       "ChosenSourceCounts": {
         "additionalProperties": false,
+        "description": "Count completed deficient pages by their selected text source.",
         "properties": {
           "native": {
             "maximum": 1000000.0,
@@ -2926,6 +2927,7 @@
       },
       "DeficientPageCounts": {
         "additionalProperties": false,
+        "description": "Count queued pages by mutually exclusive processing state.",
         "properties": {
           "complete": {
             "maximum": 1000000.0,
@@ -6388,6 +6390,7 @@
         "type": "object"
       },
       "ReferenceCatalogStatus": {
+        "description": "Describe membership in the selected reference catalog.",
         "enum": [
           "cataloged"
         ],
@@ -6395,6 +6398,7 @@
         "type": "string"
       },
       "ReferenceCitekeyStatus": {
+        "description": "Distinguish proposed keys from canonical citations.",
         "enum": [
           "proposed-noncanonical"
         ],
@@ -6402,6 +6406,7 @@
         "type": "string"
       },
       "ReferenceIdentityStatus": {
+        "description": "Keep proposed references distinct from accepted identities.",
         "enum": [
           "unaccepted-candidate"
         ],
@@ -6410,6 +6415,7 @@
       },
       "ReferenceLibraryDocumentDetailResponse": {
         "additionalProperties": false,
+        "description": "Add ordered bibliographic metadata to one visible document.",
         "properties": {
           "authors": {
             "items": {
@@ -6585,6 +6591,7 @@
       },
       "ReferenceLibraryDocumentResponse": {
         "additionalProperties": false,
+        "description": "Display catalog metadata and independently admitted resource links.",
         "properties": {
           "catalog_status": {
             "$ref": "#/components/schemas/ReferenceCatalogStatus"
@@ -6731,6 +6738,7 @@
       },
       "ReferenceLibraryResponse": {
         "additionalProperties": false,
+        "description": "Return an ordered audience-specific catalog without duplicate IDs.",
         "properties": {
           "documents": {
             "items": {
@@ -6755,6 +6763,7 @@
         "type": "object"
       },
       "ReferencePublicationEligibility": {
+        "description": "Require explicit eligibility before exposing public records.",
         "enum": [
           "eligible",
           "not-established"
@@ -7121,6 +7130,7 @@
         "type": "object"
       },
       "ReferenceReviewStatus": {
+        "description": "Report only review evidence supported by this catalog projection.",
         "enum": [
           "not-established"
         ],
@@ -7129,6 +7139,7 @@
       },
       "ReferenceSearchResponse": {
         "additionalProperties": false,
+        "description": "Represent a bounded, globally ranked page-search window.",
         "properties": {
           "limit": {
             "maximum": 50.0,
@@ -7195,6 +7206,7 @@
       },
       "ReferenceSearchResultResponse": {
         "additionalProperties": false,
+        "description": "Cite one physical page without exposing its storage identity.",
         "properties": {
           "catalog_document_href": {
             "maxLength": 1000,
@@ -7315,6 +7327,7 @@
         "type": "object"
       },
       "ReferenceSearchStatus": {
+        "description": "Distinguish indexed pages from pending or excluded records.",
         "enum": [
           "indexed",
           "excluded",
@@ -7324,6 +7337,7 @@
         "type": "string"
       },
       "ReferenceSourceStatus": {
+        "description": "Identify source custody evidence, not publication rights.",
         "enum": [
           "observed-source-copy",
           "managed-private-integrity-validated-source"
@@ -7614,6 +7628,7 @@
         "type": "object"
       },
       "TranscriptProcessingChosenSource": {
+        "description": "Identify which source supplied the displayed page text.",
         "enum": [
           "native",
           "ocr",
@@ -7624,6 +7639,7 @@
       },
       "TranscriptProcessingCurrentResponse": {
         "additionalProperties": false,
+        "description": "Locate current work in the physical and deficient page sequences.",
         "properties": {
           "deficient_page_position": {
             "maximum": 1000000.0,
@@ -7655,6 +7671,7 @@
       },
       "TranscriptProcessingDocumentResponse": {
         "additionalProperties": false,
+        "description": "Identify a queue selection and its available reading resources.",
         "properties": {
           "chosen_sources": {
             "$ref": "#/components/schemas/ChosenSourceCounts"
@@ -7725,6 +7742,7 @@
         "type": "object"
       },
       "TranscriptProcessingDocumentStatus": {
+        "description": "Describe the state of selected deficient pages.",
         "enum": [
           "PENDING",
           "RUNNING",
@@ -7735,6 +7753,7 @@
         "type": "string"
       },
       "TranscriptProcessingEnrichmentAvailability": {
+        "description": "Separate missing enrichment from work in progress.",
         "enum": [
           "AVAILABLE",
           "PROCESSING",
@@ -7745,6 +7764,7 @@
       },
       "TranscriptProcessingEquationCounts": {
         "additionalProperties": false,
+        "description": "Summarize assembly tiers and recognition outcomes on one page.",
         "properties": {
           "auxiliary": {
             "maximum": 256.0,
@@ -7788,6 +7808,7 @@
         "type": "object"
       },
       "TranscriptProcessingEquationDisplayMode": {
+        "description": "Select inline or display presentation for proposed mathematics.",
         "enum": [
           "DISPLAY",
           "INLINE"
@@ -7797,6 +7818,7 @@
       },
       "TranscriptProcessingEquationResponse": {
         "additionalProperties": false,
+        "description": "Expose a primary proposal through a page-local image identity.",
         "properties": {
           "display_mode": {
             "$ref": "#/components/schemas/TranscriptProcessingEquationDisplayMode"
@@ -7845,6 +7867,7 @@
         "type": "object"
       },
       "TranscriptProcessingEquationRole": {
+        "description": "Limit displayed equations to primary assemblies.",
         "enum": [
           "PRIMARY"
         ],
@@ -7852,6 +7875,7 @@
         "type": "string"
       },
       "TranscriptProcessingEquationStatus": {
+        "description": "Mark an equation as a proposal, not a verified transcription.",
         "enum": [
           "PROPOSED"
         ],
@@ -7860,6 +7884,7 @@
       },
       "TranscriptProcessingFailureResponse": {
         "additionalProperties": false,
+        "description": "Report one recent page failure without private diagnostics.",
         "properties": {
           "code": {
             "maxLength": 100,
@@ -7914,6 +7939,7 @@
       },
       "TranscriptProcessingFigureAssociationResponse": {
         "additionalProperties": false,
+        "description": "Preserve the label role without internal component identifiers.",
         "properties": {
           "role": {
             "$ref": "#/components/schemas/TranscriptProcessingFigureAssociationRole"
@@ -7933,6 +7959,7 @@
         "type": "object"
       },
       "TranscriptProcessingFigureAssociationRole": {
+        "description": "Describe how nearby text relates to a figure.",
         "enum": [
           "CAPTION",
           "SUBFIGURE_LABEL",
@@ -7943,6 +7970,7 @@
       },
       "TranscriptProcessingFigureResponse": {
         "additionalProperties": false,
+        "description": "Project figure text and image links in document reading order.",
         "properties": {
           "associations": {
             "items": {
@@ -8011,6 +8039,7 @@
         "type": "object"
       },
       "TranscriptProcessingFigureStatus": {
+        "description": "Report whether the figure proposal is ambiguous.",
         "enum": [
           "PROPOSED",
           "AMBIGUOUS"
@@ -8020,6 +8049,7 @@
       },
       "TranscriptProcessingPageEnrichmentResponse": {
         "additionalProperties": false,
+        "description": "Attach page proposals only when the owner completed enrichment.",
         "properties": {
           "availability": {
             "$ref": "#/components/schemas/TranscriptProcessingEnrichmentAvailability"
@@ -8075,6 +8105,7 @@
       },
       "TranscriptProcessingPageEvidenceResponse": {
         "additionalProperties": false,
+        "description": "Compare native and composed text for a selected deficient page.",
         "properties": {
           "chosen_source": {
             "anyOf": [
@@ -8144,6 +8175,7 @@
         "type": "object"
       },
       "TranscriptProcessingReviewStatus": {
+        "description": "Mark machine output as unreviewed, not accepted evidence.",
         "enum": [
           "AUTOMATED_UNREVIEWED"
         ],
@@ -8152,6 +8184,7 @@
       },
       "TranscriptProcessingRunResponse": {
         "additionalProperties": false,
+        "description": "Describe a single queue snapshot with UTC times and a rate estimate.",
         "properties": {
           "current": {
             "anyOf": [
@@ -8236,6 +8269,7 @@
         "type": "object"
       },
       "TranscriptProcessingRunStatus": {
+        "description": "Report worker activity separately from document completion.",
         "enum": [
           "RUNNING",
           "COMPLETE",
@@ -8246,6 +8280,7 @@
       },
       "TranscriptProcessingTranscriptPageResponse": {
         "additionalProperties": false,
+        "description": "Expose baseline text separately from proposed figures and equations.",
         "properties": {
           "chosen_source": {
             "$ref": "#/components/schemas/TranscriptProcessingChosenSource"
@@ -8302,6 +8337,7 @@
       },
       "TranscriptProcessingTranscriptResponse": {
         "additionalProperties": false,
+        "description": "Return ordered physical pages from one completed transcript.",
         "properties": {
           "document_id": {
             "maxLength": 9,
@@ -9125,6 +9161,7 @@
     },
     "/api/references": {
       "get": {
+        "description": "List only the documents visible to the deployment audience.\n\nReturns\n-------\nReferenceLibraryResponse\n    Ordered records admitted for the selected audience.",
         "operationId": "documents_api_references_get",
         "responses": {
           "200": {
@@ -9166,6 +9203,7 @@
     },
     "/api/references/{document_id}": {
       "get": {
+        "description": "Read one visible record using its catalog identity.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\n\nReturns\n-------\nReferenceLibraryDocumentDetailResponse\n    Matching bibliographic detail with the same audience limits.",
         "operationId": "document_api_references__document_id__get",
         "parameters": [
           {
@@ -10964,6 +11002,7 @@
     },
     "/reference-search": {
       "get": {
+        "description": "Search admitted pages with bounded pagination in CONTROL.\n\nParameters\n----------\nquery\n    Bounded query supplied by the caller.\nlimit\n    Maximum number of matching records to return.\noffset\n    Number of matching records to skip.\n\nReturns\n-------\nReferenceSearchResponse\n    Owner-ranked results with a bounded continuation offset.",
         "operationId": "search_reference_search_get",
         "parameters": [
           {
@@ -11097,6 +11136,7 @@
     },
     "/transcript-processing/documents/{document_id}/pages/{physical_page}/evidence": {
       "get": {
+        "description": "Read evidence for one queued deficient page.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\nphysical_page\n    One-based page number independent of printed labels.\n\nReturns\n-------\nTranscriptProcessingPageEvidenceResponse\n    Native text and any verified resolved text.",
         "operationId": "page_evidence_transcript_processing_documents__document_id__pages__physical_page__evidence_get",
         "parameters": [
           {
@@ -11185,6 +11225,7 @@
     },
     "/transcript-processing/documents/{document_id}/source": {
       "get": {
+        "description": "Stream the selected PDF inline without revealing the local path.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\n\nReturns\n-------\nFileResponse\n    Inline PDF response with sniffing disabled.",
         "operationId": "source_transcript_processing_documents__document_id__source_get",
         "parameters": [
           {
@@ -11281,6 +11322,7 @@
     },
     "/transcript-processing/documents/{document_id}/transcript": {
       "get": {
+        "description": "Filter and paginate a completed transcript in physical page order.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\noffset\n    Number of matching records to skip.\nlimit\n    Maximum number of matching records to return.\nquery\n    Optional case-insensitive substring applied before paging.\nchosen_source\n    Optional source label limiting the transcript window.\n\nReturns\n-------\nTranscriptProcessingTranscriptResponse\n    Window of matching pages and counts before pagination.",
         "operationId": "transcript_transcript_processing_documents__document_id__transcript_get",
         "parameters": [
           {
@@ -11416,6 +11458,7 @@
     },
     "/transcript-processing/documents/{document_id}/transcript/pages/{physical_page}": {
       "get": {
+        "description": "Read one completed transcript page and its enrichment state.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\nphysical_page\n    One-based page number independent of printed labels.\n\nReturns\n-------\nTranscriptProcessingTranscriptPageResponse\n    Ordered text and page-local enrichment information.",
         "operationId": "transcript_page_transcript_processing_documents__document_id__transcript_pages__physical_page__get",
         "parameters": [
           {
@@ -11504,6 +11547,7 @@
     },
     "/transcript-processing/documents/{document_id}/transcript/pages/{physical_page}/equations/{equation_id}/image": {
       "get": {
+        "description": "Serve the selected primary equation image on this page.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\nphysical_page\n    One-based page number independent of printed labels.\nequation_id\n    Equation identifier on the requested page.\n\nReturns\n-------\nResponse\n    Inline image for the selected equation.",
         "operationId": "equation_image_transcript_processing_documents__document_id__transcript_pages__physical_page__equations__equation_id__image_get",
         "parameters": [
           {
@@ -11625,6 +11669,7 @@
     },
     "/transcript-processing/documents/{document_id}/transcript/pages/{physical_page}/figures/{figure_id}/image": {
       "get": {
+        "description": "Serve the selected figure proposal on this page.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\nphysical_page\n    One-based page number independent of printed labels.\nfigure_id\n    Figure identifier on the requested page.\n\nReturns\n-------\nResponse\n    Inline image for the selected figure.",
         "operationId": "figure_image_transcript_processing_documents__document_id__transcript_pages__physical_page__figures__figure_id__image_get",
         "parameters": [
           {
@@ -11746,6 +11791,7 @@
     },
     "/transcript-processing/runs/active": {
       "get": {
+        "description": "Read the active page-resolution queue without starting a worker.\n\nReturns\n-------\nTranscriptProcessingRunResponse\n    Current document queue and bounded failure summary.",
         "operationId": "active_run_transcript_processing_runs_active_get",
         "responses": {
           "200": {

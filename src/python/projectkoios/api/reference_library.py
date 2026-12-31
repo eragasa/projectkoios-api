@@ -2,19 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from enum import StrEnum
+import dataclasses
+import enum
 from typing import Protocol
 
-from projectkoios.api.reference_library_models import (
-    ReferenceCatalogStatus,
-    ReferenceCitekeyStatus,
-    ReferenceIdentityStatus,
-    ReferencePublicationEligibility,
-    ReferenceReviewStatus,
-    ReferenceSearchStatus,
-    ReferenceSourceStatus,
-)
+import projectkoios.api.reference_library_models as models
+import projectkoios.base as base
 
 
 class ReferenceLibraryUnavailable(RuntimeError):
@@ -38,23 +31,34 @@ PUBLIC_SEARCH_REASON: str = (
 )
 
 
-class ReferenceCatalogScope(StrEnum):
+class ReferenceCatalogScope(enum.StrEnum):
     """Deployment-selected audience, never selected by an HTTP caller."""
 
     CONTROL = "CONTROL"
     PUBLIC = "PUBLIC"
 
 
-@dataclass(frozen=True)
-class ReferenceResourceAvailability:
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class ReferenceResourceAvailability(base.DataObjectModel):
     """Identity-bound transcript-processing resources safe for linking."""
 
     source_documents: frozenset[tuple[str, str]] = frozenset()
     transcript_documents: frozenset[tuple[str, str]] = frozenset()
 
     def __post_init__(self) -> None:
+        """Reject ambiguous identities and transcripts without a source.
+
+        Raises
+        ------
+        ValueError
+            An ID is reused, a basename is unsafe or a binding is incomplete.
+        """
         for resources in (self.source_documents, self.transcript_documents):
-            document_ids = [document_id for document_id, _ in resources]
+            if not isinstance(resources, frozenset):
+                raise TypeError("resource bindings must be immutable")
+            document_ids: list[str] = [
+                document_id for document_id, _ in resources
+            ]
             if len(document_ids) != len(set(document_ids)):
                 raise ValueError("resource document identities must be unique")
             if any(
@@ -69,15 +73,39 @@ class ReferenceResourceAvailability:
         if not self.transcript_documents <= self.source_documents:
             raise ValueError("transcript resources require matching sources")
 
-    def has_source(self, document_id: str, filename: str) -> bool:
+    def has_source(self, *, document_id: str, filename: str) -> bool:
+        """Check source availability for this exact binding.
+
+        Parameters
+        ----------
+        document_id, filename
+            Run-local ID and catalog basename. Neither suffices alone.
+
+        Returns
+        -------
+        bool
+            Whether the selected source exists for this pair.
+        """
         return (document_id, filename) in self.source_documents
 
-    def has_transcript(self, document_id: str, filename: str) -> bool:
+    def has_transcript(self, *, document_id: str, filename: str) -> bool:
+        """Check transcript availability without inferring it from a PDF.
+
+        Parameters
+        ----------
+        document_id, filename
+            Run-local ID and catalog basename.
+
+        Returns
+        -------
+        bool
+            Whether the pair also has a completed transcript.
+        """
         return (document_id, filename) in self.transcript_documents
 
 
-@dataclass(frozen=True, kw_only=True)
-class ReferenceLibraryDocument:
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class ReferenceLibraryDocument(base.DataObjectModel):
     """One catalog entry with independent coverage and link permissions.
 
     The archived provider interface expands the summary fields into a detail
@@ -90,21 +118,26 @@ class ReferenceLibraryDocument:
     collection_id: str
     collection_label: str
     source_asset_count: int
-    source_status: ReferenceSourceStatus
-    review_status: ReferenceReviewStatus
-    catalog_status: ReferenceCatalogStatus
-    identity_status: ReferenceIdentityStatus
-    citekey_status: ReferenceCitekeyStatus
-    publication_eligibility: ReferencePublicationEligibility
-    search_status: ReferenceSearchStatus
+    source_status: models.ReferenceSourceStatus
+    review_status: models.ReferenceReviewStatus
+    catalog_status: models.ReferenceCatalogStatus
+    identity_status: models.ReferenceIdentityStatus
+    citekey_status: models.ReferenceCitekeyStatus
+    publication_eligibility: models.ReferencePublicationEligibility
+    search_status: models.ReferenceSearchStatus
     search_status_reason: str
     indexed_page_count: int
     searchable_page_count: int
     source_available: bool
     transcript_available: bool
 
+    def __post_init__(self) -> None:
+        """Reject a transcript that cannot be bound to a source document."""
+        if self.transcript_available and not self.source_available:
+            raise ReferenceLibraryMalformed("a transcript requires a source")
 
-@dataclass(frozen=True, kw_only=True)
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
 class ReferenceLibraryDocumentDetail(ReferenceLibraryDocument):
     """Extend a visible entry with bibliographic fields, not storage data."""
 
@@ -112,9 +145,15 @@ class ReferenceLibraryDocumentDetail(ReferenceLibraryDocument):
     authors: tuple[str, ...]
     year: str | None
 
+    def __post_init__(self) -> None:
+        """Retain the publication binding and immutable author order."""
+        super().__post_init__()
+        if not isinstance(self.authors, tuple):
+            raise ReferenceLibraryMalformed("authors must be an ordered tuple")
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ReferenceLibrarySearchResult:
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class ReferenceLibrarySearchResult(base.DataObjectModel):
     """One operator-only page citation and its owner-admitted links."""
 
     rank: int
@@ -128,9 +167,16 @@ class ReferenceLibrarySearchResult:
     source_available: bool
     transcript_available: bool
 
+    def __post_init__(self) -> None:
+        """Disallow orphaned transcript links and Boolean page numbers."""
+        if self.transcript_available and not self.source_available:
+            raise ReferenceLibraryMalformed("a transcript requires a source")
+        if type(self.physical_page) is not int or type(self.rank) is not int:
+            raise ReferenceLibraryMalformed("page and rank must be integers")
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ReferenceLibrarySearchPage:
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class ReferenceLibrarySearchPage(base.DataObjectModel):
     """Bounded result window with ranks relative to the whole query."""
 
     query: str
@@ -140,6 +186,11 @@ class ReferenceLibrarySearchPage:
     next_offset: int | None
     results: tuple[ReferenceLibrarySearchResult, ...]
 
+    def __post_init__(self) -> None:
+        """Keep the result window immutable across projection and rendering."""
+        if not isinstance(self.results, tuple):
+            raise ReferenceLibraryMalformed("results must be an ordered tuple")
+
 
 class ReferenceCatalogProvider(Protocol):
     """Select documents for an explicit owner audience."""
@@ -147,13 +198,37 @@ class ReferenceCatalogProvider(Protocol):
     def documents(
         self, *, scope: ReferenceCatalogScope
     ) -> tuple[ReferenceLibraryDocument, ...]:
-        """Return the ordered visible records for this scope."""
+        """Return the ordered visible records for this scope.
+
+        Parameters
+        ----------
+        scope
+            Application-selected audience, never a query parameter.
+
+        Returns
+        -------
+        tuple[ReferenceLibraryDocument, ...]
+            Ordered records admitted for the selected audience.
+        """
         ...
 
     def document(
         self, *, document_id: str, scope: ReferenceCatalogScope
     ) -> ReferenceLibraryDocumentDetail:
-        """Return only a matching record visible to this scope."""
+        """Return only a matching record visible to this scope.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        scope
+            Application-selected audience, never a query parameter.
+
+        Returns
+        -------
+        ReferenceLibraryDocumentDetail
+            Matching bibliographic detail with the same audience limits.
+        """
         ...
 
 
@@ -163,7 +238,22 @@ class ReferenceSearchProvider(Protocol):
     def search(
         self, *, query: str, limit: int, offset: int
     ) -> ReferenceLibrarySearchPage:
-        """Return a ranked window for a bounded query."""
+        """Return a ranked window for a bounded query.
+
+        Parameters
+        ----------
+        query
+            Bounded query supplied by the caller.
+        limit
+            Maximum number of matching records to return.
+        offset
+            Number of matching records to skip.
+
+        Returns
+        -------
+        ReferenceLibrarySearchPage
+            Owner-ranked results with a bounded continuation offset.
+        """
         ...
 
 
@@ -173,7 +263,23 @@ class UnavailableReferenceLibraryProvider:
     def documents(
         self, *, scope: ReferenceCatalogScope
     ) -> tuple[ReferenceLibraryDocument, ...]:
-        """Offer no public documents and never report empty private state."""
+        """Offer no public documents and never report empty private state.
+
+        Parameters
+        ----------
+        scope
+            Application-selected audience, never a query parameter.
+
+        Returns
+        -------
+        tuple[ReferenceLibraryDocument, ...]
+            Empty public collection. No record has been admitted.
+
+        Raises
+        ------
+        ReferenceLibraryUnavailable
+            CONTROL cannot infer an empty catalog from a missing provider.
+        """
         if scope is ReferenceCatalogScope.PUBLIC:
             return ()
         raise ReferenceLibraryUnavailable
@@ -181,7 +287,22 @@ class UnavailableReferenceLibraryProvider:
     def document(
         self, *, document_id: str, scope: ReferenceCatalogScope
     ) -> ReferenceLibraryDocumentDetail:
-        """Hide unknown public identities and signal missing CONTROL data."""
+        """Hide unknown public identities and signal missing CONTROL data.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        scope
+            Application-selected audience, never a query parameter.
+
+        Raises
+        ------
+        ReferenceLibraryNotFound
+            No public document has been admitted for this ID.
+        ReferenceLibraryUnavailable
+            CONTROL requires a configured catalog provider.
+        """
         if scope is ReferenceCatalogScope.PUBLIC:
             raise ReferenceLibraryNotFound
         raise ReferenceLibraryUnavailable
@@ -189,5 +310,20 @@ class UnavailableReferenceLibraryProvider:
     def search(
         self, *, query: str, limit: int, offset: int
     ) -> ReferenceLibrarySearchPage:
-        """Distinguish a missing page index from a query with no hits."""
+        """Distinguish a missing page index from a query with no hits.
+
+        Parameters
+        ----------
+        query
+            Bounded query supplied by the caller.
+        limit
+            Maximum number of matching records to return.
+        offset
+            Number of matching records to skip.
+
+        Raises
+        ------
+        ReferenceLibraryUnavailable
+            A missing page index cannot establish that no page matched.
+        """
         raise ReferenceLibraryUnavailable

@@ -2,95 +2,133 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
-from typing import Annotated
+import enum
+from typing import Annotated, ClassVar
 
-from projectkoios.api.boundary_models import OpaqueId, SafeRelativePosixPath
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+import projectkoios.api.boundary_models as boundary
+import pydantic
 
-_MAX_DOCUMENTS = 10_000
-_MAX_FAILURES = 20
-_MAX_PAGES = 1_000_000
-_MAX_TRANSCRIPT_PAGES = 10_000
-_MAX_TRANSCRIPT_PAGE_LIMIT = 50
-_MAX_SECONDS = 10_000_000_000
-_MAX_TEXT_CHARACTERS = 2_000_000
-_MAX_ENRICHMENT_ITEMS = 256
-_MAX_ASSOCIATIONS = 256
-_MAX_ASSOCIATION_TEXT_CHARACTERS = 65_536
-_MAX_LATEX_CHARACTERS = 2_048
-_MAX_ORDER_INDEX = 1_000_000
+_MAX_DOCUMENTS: int = 10_000
+_MAX_FAILURES: int = 20
+_MAX_PAGES: int = 1_000_000
+_MAX_TRANSCRIPT_PAGES: int = 10_000
+_MAX_TRANSCRIPT_PAGE_LIMIT: int = 50
+_MAX_SECONDS: int = 10_000_000_000
+_MAX_TEXT_CHARACTERS: int = 2_000_000
+_MAX_ENRICHMENT_ITEMS: int = 256
+_MAX_ASSOCIATIONS: int = 256
+_MAX_ASSOCIATION_TEXT_CHARACTERS: int = 65_536
+_MAX_LATEX_CHARACTERS: int = 2_048
+_MAX_ORDER_INDEX: int = 1_000_000
 RunScopedDocumentId = Annotated[
     str,
-    Field(min_length=6, max_length=9, pattern=r"^doc-[0-9]{2,5}$"),
+    pydantic.Field(min_length=6, max_length=9, pattern=r"^doc-[0-9]{2,5}$"),
 ]
-BoundedUtcTimestamp = Annotated[str, Field(min_length=20, max_length=40)]
+BoundedUtcTimestamp = Annotated[
+    str, pydantic.Field(min_length=20, max_length=40)
+]
 
 
-class TranscriptProcessingRunStatus(StrEnum):
+class TranscriptProcessingRunStatus(enum.StrEnum):
+    """Report worker activity separately from document completion."""
+
     RUNNING = "RUNNING"
     COMPLETE = "COMPLETE"
     FAILED = "FAILED"
 
 
-class TranscriptProcessingDocumentStatus(StrEnum):
+class TranscriptProcessingDocumentStatus(enum.StrEnum):
+    """Describe the state of selected deficient pages."""
+
     PENDING = "PENDING"
     RUNNING = "RUNNING"
     COMPLETE = "COMPLETE"
     FAILED = "FAILED"
 
 
-class TranscriptProcessingChosenSource(StrEnum):
+class TranscriptProcessingChosenSource(enum.StrEnum):
+    """Identify which source supplied the displayed page text."""
+
     NATIVE = "native"
     OCR = "ocr"
     OLLAMA = "ollama"
 
 
-class TranscriptProcessingReviewStatus(StrEnum):
+class TranscriptProcessingReviewStatus(enum.StrEnum):
+    """Mark machine output as unreviewed, not accepted evidence."""
+
     AUTOMATED_UNREVIEWED = "AUTOMATED_UNREVIEWED"
 
 
-class TranscriptProcessingEnrichmentAvailability(StrEnum):
+class TranscriptProcessingEnrichmentAvailability(enum.StrEnum):
+    """Separate missing enrichment from work in progress."""
+
     AVAILABLE = "AVAILABLE"
     PROCESSING = "PROCESSING"
     UNAVAILABLE = "UNAVAILABLE"
 
 
-class TranscriptProcessingEquationRole(StrEnum):
+class TranscriptProcessingEquationRole(enum.StrEnum):
+    """Limit displayed equations to primary assemblies."""
+
     PRIMARY = "PRIMARY"
 
 
-class TranscriptProcessingEquationStatus(StrEnum):
+class TranscriptProcessingEquationStatus(enum.StrEnum):
+    """Mark an equation as a proposal, not a verified transcription."""
+
     PROPOSED = "PROPOSED"
 
 
-class TranscriptProcessingEquationDisplayMode(StrEnum):
+class TranscriptProcessingEquationDisplayMode(enum.StrEnum):
+    """Select inline or display presentation for proposed mathematics."""
+
     DISPLAY = "DISPLAY"
     INLINE = "INLINE"
 
 
-class TranscriptProcessingFigureStatus(StrEnum):
+class TranscriptProcessingFigureStatus(enum.StrEnum):
+    """Report whether the figure proposal is ambiguous."""
+
     PROPOSED = "PROPOSED"
     AMBIGUOUS = "AMBIGUOUS"
 
 
-class TranscriptProcessingFigureAssociationRole(StrEnum):
+class TranscriptProcessingFigureAssociationRole(enum.StrEnum):
+    """Describe how nearby text relates to a figure."""
+
     CAPTION = "CAPTION"
     SUBFIGURE_LABEL = "SUBFIGURE_LABEL"
     LEGEND = "LEGEND"
 
 
-class DeficientPageCounts(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class DeficientPageCounts(pydantic.BaseModel):
+    """Count queued pages by mutually exclusive processing state."""
 
-    total: int = Field(ge=0, le=_MAX_PAGES)
-    complete: int = Field(ge=0, le=_MAX_PAGES)
-    running: int = Field(ge=0, le=_MAX_PAGES)
-    failed: int = Field(ge=0, le=_MAX_PAGES)
-    pending: int = Field(ge=0, le=_MAX_PAGES)
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
 
-    @model_validator(mode="after")
+    total: int = pydantic.Field(ge=0, le=_MAX_PAGES)
+    complete: int = pydantic.Field(ge=0, le=_MAX_PAGES)
+    running: int = pydantic.Field(ge=0, le=_MAX_PAGES)
+    failed: int = pydantic.Field(ge=0, le=_MAX_PAGES)
+    pending: int = pydantic.Field(ge=0, le=_MAX_PAGES)
+
+    @pydantic.model_validator(mode="after")
     def has_consistent_total(self) -> DeficientPageCounts:
+        """Require all four page states to partition the selected pages.
+
+        Returns
+        -------
+        DeficientPageCounts
+            The validated response, unchanged.
+
+        Raises
+        ------
+        ValueError
+            The supplied projection violates this constraint.
+        """
         if self.total != (
             self.complete + self.running + self.failed + self.pending
         ):
@@ -98,53 +136,86 @@ class DeficientPageCounts(BaseModel):
         return self
 
 
-class ChosenSourceCounts(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class ChosenSourceCounts(pydantic.BaseModel):
+    """Count completed deficient pages by their selected text source."""
 
-    native: int = Field(ge=0, le=_MAX_PAGES)
-    ocr: int = Field(ge=0, le=_MAX_PAGES)
-    ollama: int = Field(ge=0, le=_MAX_PAGES)
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
+
+    native: int = pydantic.Field(ge=0, le=_MAX_PAGES)
+    ocr: int = pydantic.Field(ge=0, le=_MAX_PAGES)
+    ollama: int = pydantic.Field(ge=0, le=_MAX_PAGES)
 
     @property
     def total(self) -> int:
+        """Count all completed pages with a selected source.
+
+        Returns
+        -------
+        int
+            Count of pages resolved by any supported text source.
+        """
         return self.native + self.ocr + self.ollama
 
 
-class TranscriptProcessingCurrentResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingCurrentResponse(pydantic.BaseModel):
+    """Locate current work in the physical and deficient page sequences."""
+
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
 
     document_id: RunScopedDocumentId
-    physical_page: int = Field(ge=1, le=_MAX_PAGES)
-    deficient_page_position: int = Field(ge=1, le=_MAX_PAGES)
+    physical_page: int = pydantic.Field(ge=1, le=_MAX_PAGES)
+    deficient_page_position: int = pydantic.Field(ge=1, le=_MAX_PAGES)
 
 
-class TranscriptProcessingDocumentResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingDocumentResponse(pydantic.BaseModel):
+    """Identify a queue selection and its available reading resources."""
+
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
 
     document_id: RunScopedDocumentId
-    operator_label: str = Field(min_length=1, max_length=500)
-    source_name: SafeRelativePosixPath
-    source_href: str = Field(
+    operator_label: str = pydantic.Field(min_length=1, max_length=500)
+    source_name: boundary.SafeRelativePosixPath
+    source_href: str = pydantic.Field(
         min_length=1,
         max_length=1000,
         pattern=r"^/transcript-processing/documents/[^/]+/source$",
     )
-    transcript_href: str | None = Field(
+    transcript_href: str | None = pydantic.Field(
         pattern=r"^/transcript-processing/documents/[^/]+/transcript$"
     )
-    queue_position: int = Field(ge=1, le=_MAX_DOCUMENTS)
+    queue_position: int = pydantic.Field(ge=1, le=_MAX_DOCUMENTS)
     status: TranscriptProcessingDocumentStatus
     deficient_pages: DeficientPageCounts
     chosen_sources: ChosenSourceCounts
 
-    @model_validator(mode="after")
+    @pydantic.model_validator(mode="after")
     def has_consistent_sources(self) -> TranscriptProcessingDocumentResponse:
+        """Match source counts and reading links to document completion.
+
+        Returns
+        -------
+        TranscriptProcessingDocumentResponse
+            The validated response, unchanged.
+
+        Raises
+        ------
+        ValueError
+            The supplied projection violates this constraint.
+        """
         if self.chosen_sources.total != self.deficient_pages.complete:
             raise ValueError("chosen source counts must sum to complete pages")
-        expected_base = f"/transcript-processing/documents/{self.document_id}"
+        expected_base: str = (
+            f"/transcript-processing/documents/{self.document_id}"
+        )
         if self.source_href != f"{expected_base}/source":
             raise ValueError("source link must match the run-scoped document")
-        expected_transcript = (
+        expected_transcript: str | None = (
             f"{expected_base}/transcript"
             if self.status is TranscriptProcessingDocumentStatus.COMPLETE
             else None
@@ -156,50 +227,74 @@ class TranscriptProcessingDocumentResponse(BaseModel):
         return self
 
 
-class TranscriptProcessingFailureResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingFailureResponse(pydantic.BaseModel):
+    """Report one recent page failure without private diagnostics."""
 
-    failure_id: OpaqueId
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
+
+    failure_id: boundary.OpaqueId
     document_id: RunScopedDocumentId
-    physical_page: int = Field(ge=1, le=_MAX_PAGES)
-    code: str = Field(
+    physical_page: int = pydantic.Field(ge=1, le=_MAX_PAGES)
+    code: str = pydantic.Field(
         min_length=1,
         max_length=100,
         pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$",
     )
-    display_message: str = Field(min_length=1, max_length=500)
+    display_message: str = pydantic.Field(min_length=1, max_length=500)
     occurred_at_utc: BoundedUtcTimestamp
 
 
-class TranscriptProcessingRunResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingRunResponse(pydantic.BaseModel):
+    """Describe a single queue snapshot with UTC times and a rate estimate."""
 
-    run_id: OpaqueId
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
+
+    run_id: boundary.OpaqueId
     status: TranscriptProcessingRunStatus
     started_at_utc: BoundedUtcTimestamp
     updated_at_utc: BoundedUtcTimestamp
-    elapsed_seconds: int = Field(ge=0, le=_MAX_SECONDS)
-    estimated_remaining_seconds: int | None = Field(
+    elapsed_seconds: int = pydantic.Field(ge=0, le=_MAX_SECONDS)
+    estimated_remaining_seconds: int | None = pydantic.Field(
         default=None,
         ge=0,
         le=_MAX_SECONDS,
     )
     current: TranscriptProcessingCurrentResponse | None
     selected_documents: tuple[TranscriptProcessingDocumentResponse, ...] = (
-        Field(min_length=1, max_length=_MAX_DOCUMENTS)
+        pydantic.Field(min_length=1, max_length=_MAX_DOCUMENTS)
     )
-    recent_failures: tuple[TranscriptProcessingFailureResponse, ...] = Field(
-        max_length=_MAX_FAILURES
+    recent_failures: tuple[TranscriptProcessingFailureResponse, ...] = (
+        pydantic.Field(max_length=_MAX_FAILURES)
     )
 
-    @model_validator(mode="after")
+    @pydantic.model_validator(mode="after")
     def has_consistent_queue(self) -> TranscriptProcessingRunResponse:
-        positions = [item.queue_position for item in self.selected_documents]
+        """Require consecutive positions and a known current document.
+
+        Returns
+        -------
+        TranscriptProcessingRunResponse
+            The validated response, unchanged.
+
+        Raises
+        ------
+        ValueError
+            The supplied projection violates this constraint.
+        """
+        positions: list[int] = [
+            item.queue_position for item in self.selected_documents
+        ]
         if positions != list(range(1, len(positions) + 1)):
             raise ValueError(
                 "selected documents must have contiguous queue order"
             )
-        document_ids = [item.document_id for item in self.selected_documents]
+        document_ids: list[str] = [
+            item.document_id for item in self.selected_documents
+        ]
         if len(document_ids) != len(set(document_ids)):
             raise ValueError("selected document identities must be unique")
         if self.current is not None and (
@@ -209,26 +304,34 @@ class TranscriptProcessingRunResponse(BaseModel):
         return self
 
 
-class TranscriptProcessingEquationCounts(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingEquationCounts(pydantic.BaseModel):
+    """Summarize assembly tiers and recognition outcomes on one page."""
 
-    primary: int = Field(ge=0, le=_MAX_ENRICHMENT_ITEMS)
-    auxiliary: int = Field(ge=0, le=_MAX_ENRICHMENT_ITEMS)
-    rejected: int = Field(ge=0, le=_MAX_ENRICHMENT_ITEMS)
-    failed: int = Field(ge=0, le=_MAX_ENRICHMENT_ITEMS)
-    not_requested: int = Field(ge=0, le=_MAX_ENRICHMENT_ITEMS)
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
+
+    primary: int = pydantic.Field(ge=0, le=_MAX_ENRICHMENT_ITEMS)
+    auxiliary: int = pydantic.Field(ge=0, le=_MAX_ENRICHMENT_ITEMS)
+    rejected: int = pydantic.Field(ge=0, le=_MAX_ENRICHMENT_ITEMS)
+    failed: int = pydantic.Field(ge=0, le=_MAX_ENRICHMENT_ITEMS)
+    not_requested: int = pydantic.Field(ge=0, le=_MAX_ENRICHMENT_ITEMS)
 
 
-class TranscriptProcessingEquationResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingEquationResponse(pydantic.BaseModel):
+    """Expose a primary proposal through a page-local image identity."""
 
-    equation_id: str = Field(pattern=r"^equation-[0-9]{3}$")
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
+
+    equation_id: str = pydantic.Field(pattern=r"^equation-[0-9]{3}$")
     role: TranscriptProcessingEquationRole
     status: TranscriptProcessingEquationStatus
-    latex: str = Field(min_length=1, max_length=_MAX_LATEX_CHARACTERS)
+    latex: str = pydantic.Field(min_length=1, max_length=_MAX_LATEX_CHARACTERS)
     display_mode: TranscriptProcessingEquationDisplayMode
-    order_index: int = Field(ge=0, le=_MAX_ORDER_INDEX)
-    image_href: str = Field(
+    order_index: int = pydantic.Field(ge=0, le=_MAX_ORDER_INDEX)
+    image_href: str = pydantic.Field(
         min_length=1,
         max_length=1000,
         pattern=(
@@ -238,32 +341,42 @@ class TranscriptProcessingEquationResponse(BaseModel):
     )
 
 
-class TranscriptProcessingFigureAssociationResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingFigureAssociationResponse(pydantic.BaseModel):
+    """Preserve the label role without internal component identifiers."""
+
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
 
     role: TranscriptProcessingFigureAssociationRole
-    text: str = Field(
+    text: str = pydantic.Field(
         min_length=1,
         max_length=_MAX_ASSOCIATION_TEXT_CHARACTERS,
     )
 
 
-class TranscriptProcessingFigureResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingFigureResponse(pydantic.BaseModel):
+    """Project figure text and image links in document reading order."""
 
-    figure_id: str = Field(pattern=r"^figure-[0-9]{3}$")
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
+
+    figure_id: str = pydantic.Field(pattern=r"^figure-[0-9]{3}$")
     status: TranscriptProcessingFigureStatus
-    label: str | None = Field(default=None, min_length=1, max_length=500)
-    caption: str | None = Field(
+    label: str | None = pydantic.Field(
+        default=None, min_length=1, max_length=500
+    )
+    caption: str | None = pydantic.Field(
         default=None,
         min_length=1,
         max_length=_MAX_ASSOCIATION_TEXT_CHARACTERS,
     )
     associations: tuple[TranscriptProcessingFigureAssociationResponse, ...] = (
-        Field(max_length=_MAX_ASSOCIATIONS)
+        pydantic.Field(max_length=_MAX_ASSOCIATIONS)
     )
-    order_index: int = Field(ge=0, le=_MAX_ORDER_INDEX)
-    image_href: str = Field(
+    order_index: int = pydantic.Field(ge=0, le=_MAX_ORDER_INDEX)
+    image_href: str = pydantic.Field(
         min_length=1,
         max_length=1000,
         pattern=(
@@ -272,15 +385,27 @@ class TranscriptProcessingFigureResponse(BaseModel):
         ),
     )
 
-    @model_validator(mode="after")
+    @pydantic.model_validator(mode="after")
     def has_consistent_caption(self) -> TranscriptProcessingFigureResponse:
-        captions = tuple(
+        """Require a unique caption consistent with the association list.
+
+        Returns
+        -------
+        TranscriptProcessingFigureResponse
+            The validated response, unchanged.
+
+        Raises
+        ------
+        ValueError
+            The supplied projection violates this constraint.
+        """
+        captions: tuple[str, ...] = tuple(
             association.text
             for association in self.associations
             if association.role
             is TranscriptProcessingFigureAssociationRole.CAPTION
         )
-        expected_caption = captions[0] if captions else None
+        expected_caption: str | None = captions[0] if captions else None
         if len(captions) > 1 or self.caption != expected_caption:
             raise ValueError(
                 "figure caption must match its caption association"
@@ -288,27 +413,43 @@ class TranscriptProcessingFigureResponse(BaseModel):
         return self
 
 
-class TranscriptProcessingPageEnrichmentResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingPageEnrichmentResponse(pydantic.BaseModel):
+    """Attach page proposals only when the owner completed enrichment."""
+
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
 
     availability: TranscriptProcessingEnrichmentAvailability
     equation_counts: TranscriptProcessingEquationCounts | None
-    equations: tuple[TranscriptProcessingEquationResponse, ...] = Field(
-        max_length=_MAX_ENRICHMENT_ITEMS
+    equations: tuple[TranscriptProcessingEquationResponse, ...] = (
+        pydantic.Field(max_length=_MAX_ENRICHMENT_ITEMS)
     )
-    figure_count: int | None = Field(
+    figure_count: int | None = pydantic.Field(
         default=None,
         ge=0,
         le=_MAX_ENRICHMENT_ITEMS,
     )
-    figures: tuple[TranscriptProcessingFigureResponse, ...] = Field(
+    figures: tuple[TranscriptProcessingFigureResponse, ...] = pydantic.Field(
         max_length=_MAX_ENRICHMENT_ITEMS
     )
 
-    @model_validator(mode="after")
+    @pydantic.model_validator(mode="after")
     def has_consistent_availability(
         self,
     ) -> TranscriptProcessingPageEnrichmentResponse:
+        """Keep incomplete enrichment empty rather than implying zero items.
+
+        Returns
+        -------
+        TranscriptProcessingPageEnrichmentResponse
+            The validated response, unchanged.
+
+        Raises
+        ------
+        ValueError
+            The supplied projection violates this constraint.
+        """
         if (
             self.availability
             is TranscriptProcessingEnrichmentAvailability.AVAILABLE
@@ -329,18 +470,22 @@ class TranscriptProcessingPageEnrichmentResponse(BaseModel):
         return self
 
 
-class TranscriptProcessingTranscriptPageResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingTranscriptPageResponse(pydantic.BaseModel):
+    """Expose baseline text separately from proposed figures and equations."""
 
-    physical_page: int = Field(ge=1, le=_MAX_TRANSCRIPT_PAGES)
-    printed_page_label: str | None = Field(
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
+
+    physical_page: int = pydantic.Field(ge=1, le=_MAX_TRANSCRIPT_PAGES)
+    printed_page_label: str | None = pydantic.Field(
         min_length=1,
         max_length=100,
     )
     chosen_source: TranscriptProcessingChosenSource
-    text: str = Field(max_length=_MAX_TEXT_CHARACTERS)
+    text: str = pydantic.Field(max_length=_MAX_TEXT_CHARACTERS)
     review_status: TranscriptProcessingReviewStatus
-    pdf_page_href: str = Field(
+    pdf_page_href: str = pydantic.Field(
         min_length=1,
         max_length=1000,
         pattern=(
@@ -349,15 +494,27 @@ class TranscriptProcessingTranscriptPageResponse(BaseModel):
     )
     enrichment: TranscriptProcessingPageEnrichmentResponse
 
-    @model_validator(mode="after")
+    @pydantic.model_validator(mode="after")
     def has_consistent_enrichment_links(
         self,
     ) -> TranscriptProcessingTranscriptPageResponse:
-        transcript_base = (
-            self.pdf_page_href.split("/source#page=", maxsplit=1)[0]
+        """Check contiguous media identities against the physical page.
+
+        Returns
+        -------
+        TranscriptProcessingTranscriptPageResponse
+            The validated response, unchanged.
+
+        Raises
+        ------
+        ValueError
+            The supplied projection violates this constraint.
+        """
+        transcript_base: str = (
+            self.pdf_page_href.split(sep="/source#page=", maxsplit=1)[0]
             + f"/transcript/pages/{self.physical_page}"
         )
-        expected_equation_ids = [
+        expected_equation_ids: list[str] = [
             f"equation-{position:03d}"
             for position in range(1, len(self.enrichment.equations) + 1)
         ]
@@ -373,7 +530,7 @@ class TranscriptProcessingTranscriptPageResponse(BaseModel):
             raise ValueError(
                 "equation image links must match the transcript page"
             )
-        expected_figure_ids = [
+        expected_figure_ids: list[str] = [
             f"figure-{position:03d}"
             for position in range(1, len(self.enrichment.figures) + 1)
         ]
@@ -392,34 +549,52 @@ class TranscriptProcessingTranscriptPageResponse(BaseModel):
         return self
 
 
-class TranscriptProcessingTranscriptResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingTranscriptResponse(pydantic.BaseModel):
+    """Return ordered physical pages from one completed transcript."""
 
-    document_id: RunScopedDocumentId
-    operator_label: str = Field(min_length=1, max_length=500)
-    status: TranscriptProcessingDocumentStatus
-    total_pages: int = Field(ge=1, le=_MAX_TRANSCRIPT_PAGES)
-    matching_pages: int = Field(ge=0, le=_MAX_TRANSCRIPT_PAGES)
-    offset: int = Field(ge=0, le=_MAX_TRANSCRIPT_PAGES)
-    limit: int = Field(ge=1, le=_MAX_TRANSCRIPT_PAGE_LIMIT)
-    pages: tuple[TranscriptProcessingTranscriptPageResponse, ...] = Field(
-        max_length=_MAX_TRANSCRIPT_PAGE_LIMIT
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
     )
 
-    @model_validator(mode="after")
+    document_id: RunScopedDocumentId
+    operator_label: str = pydantic.Field(min_length=1, max_length=500)
+    status: TranscriptProcessingDocumentStatus
+    total_pages: int = pydantic.Field(ge=1, le=_MAX_TRANSCRIPT_PAGES)
+    matching_pages: int = pydantic.Field(ge=0, le=_MAX_TRANSCRIPT_PAGES)
+    offset: int = pydantic.Field(ge=0, le=_MAX_TRANSCRIPT_PAGES)
+    limit: int = pydantic.Field(ge=1, le=_MAX_TRANSCRIPT_PAGE_LIMIT)
+    pages: tuple[TranscriptProcessingTranscriptPageResponse, ...] = (
+        pydantic.Field(max_length=_MAX_TRANSCRIPT_PAGE_LIMIT)
+    )
+
+    @pydantic.model_validator(mode="after")
     def has_consistent_page_window(
         self,
     ) -> TranscriptProcessingTranscriptResponse:
+        """Keep the filtered window ordered and within the complete document.
+
+        Returns
+        -------
+        TranscriptProcessingTranscriptResponse
+            The validated response, unchanged.
+
+        Raises
+        ------
+        ValueError
+            The supplied projection violates this constraint.
+        """
         if self.status is not TranscriptProcessingDocumentStatus.COMPLETE:
             raise ValueError("available transcript must be complete")
         if self.matching_pages > self.total_pages:
             raise ValueError("matching pages cannot exceed total pages")
         if len(self.pages) > self.limit:
             raise ValueError("transcript page window cannot exceed its limit")
-        physical_pages = [page.physical_page for page in self.pages]
+        physical_pages: list[int] = [page.physical_page for page in self.pages]
         if physical_pages != sorted(set(physical_pages)):
             raise ValueError("transcript pages must be unique and ordered")
-        pdf_base = f"/transcript-processing/documents/{self.document_id}/source"
+        pdf_base: str = (
+            f"/transcript-processing/documents/{self.document_id}/source"
+        )
         if any(
             page.pdf_page_href != f"{pdf_base}#page={page.physical_page}"
             for page in self.pages
@@ -428,20 +603,24 @@ class TranscriptProcessingTranscriptResponse(BaseModel):
         return self
 
 
-class TranscriptProcessingPageEvidenceResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class TranscriptProcessingPageEvidenceResponse(pydantic.BaseModel):
+    """Compare native and composed text for a selected deficient page."""
+
+    model_config: ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(
+        frozen=True, extra="forbid"
+    )
 
     document_id: RunScopedDocumentId
-    physical_page: int = Field(ge=1, le=_MAX_PAGES)
-    printed_page_label: str | None = Field(
+    physical_page: int = pydantic.Field(ge=1, le=_MAX_PAGES)
+    printed_page_label: str | None = pydantic.Field(
         default=None,
         min_length=1,
         max_length=100,
     )
     status: TranscriptProcessingDocumentStatus
     chosen_source: TranscriptProcessingChosenSource | None
-    native_text: str = Field(max_length=_MAX_TEXT_CHARACTERS)
-    composed_text: str | None = Field(
+    native_text: str = pydantic.Field(max_length=_MAX_TEXT_CHARACTERS)
+    composed_text: str | None = pydantic.Field(
         default=None,
         max_length=_MAX_TEXT_CHARACTERS,
     )

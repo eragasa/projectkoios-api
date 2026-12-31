@@ -1,3 +1,5 @@
+"""Resolve startup configuration separately from request data."""
+
 from __future__ import annotations
 
 import os
@@ -7,6 +9,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
+import projectkoios.base as base
 from projectkoios.courses.reference_resolution import (
     CourseReferenceResolutionScope,
 )
@@ -72,7 +75,7 @@ class TranscriptConfiguration:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ReferencePageResolutionConfiguration:
+class ReferencePageResolutionConfiguration(base.DataObjectModel):
     """Select the read-only processing inputs for one CONTROL runtime.
 
     Parameters
@@ -245,6 +248,14 @@ class GitHubConfiguration:
 
 @dataclass(frozen=True)
 class ProjectKoiosAppConfiguration:
+    """Group profile settings and explicit optional HTTP owner inputs.
+
+    Notes
+    -----
+    Leaving ``reference_page_resolution`` unset defers private settings
+    to the CONTROL composition root. Public startup does not read them.
+    """
+
     title: str = "Project Koios"
     version: str = "0.0.0"
     debug: bool = False

@@ -1,7 +1,11 @@
+"""Compose the public and operator applications without starting a server."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import projectkoios.api.reference_library as library
+import projectkoios.api.routers.reference_library as library_routes
 from fastapi import FastAPI
 from projectkoios.agent.organizer import OrganizerCatalog
 from projectkoios.api.citation_documents import (
@@ -32,12 +36,6 @@ from projectkoios.api.project_reference_intake import (
 )
 from projectkoios.api.projects import PublicProjectRepository
 from projectkoios.api.publications import PublicationRepository
-from projectkoios.api.reference_library import (
-    ReferenceCatalogProvider,
-    ReferenceCatalogScope,
-    ReferenceSearchProvider,
-    UnavailableReferenceLibraryProvider,
-)
 from projectkoios.api.routers.citation_documents import (
     create_citation_documents_router,
 )
@@ -68,10 +66,6 @@ from projectkoios.api.routers.project_reference_intake import (
 )
 from projectkoios.api.routers.projects import create_projects_router
 from projectkoios.api.routers.publications import create_publications_router
-from projectkoios.api.routers.reference_library import (
-    create_reference_catalog_router,
-    create_reference_search_router,
-)
 from projectkoios.api.routers.search import create_search_router
 from projectkoios.api.routers.transcript_review import (
     create_transcript_review_router,
@@ -91,6 +85,16 @@ if TYPE_CHECKING:
 
 
 class ProjectKoiosApp:
+    """Bind one deployment profile and its explicit HTTP providers.
+
+    Attributes
+    ----------
+    app
+        FastAPI application. A public instance never registers CONTROL routes.
+    configuration
+        Startup choices, not request-controlled authorization.
+    """
+
     def __init__(
         self,
         configuration: ProjectKoiosAppConfiguration | None = None,
@@ -106,10 +110,30 @@ class ProjectKoiosApp:
         ) = None,
         consumer_reference_resolver: ConsumerReferenceResolver | None = None,
         *,
-        reference_catalog: ReferenceCatalogProvider | None = None,
-        reference_search: ReferenceSearchProvider | None = None,
+        reference_catalog: library.ReferenceCatalogProvider | None = None,
+        reference_search: library.ReferenceSearchProvider | None = None,
     ) -> None:
-        self.configuration = configuration or ProjectKoiosAppConfiguration()
+        """Construct the profile once, before accepting any request.
+
+        Parameters
+        ----------
+        configuration
+            Deployment settings; the default profile is PUBLIC.
+        services, github_tasks, organizer
+            Runtime, task and organizer ports for CONTROL only.
+        transcript_reviews, transcripts, citation_documents
+            Optional document and review owners.
+        project_reference_intake, course_reference_authority
+            Separate receipt and course action ports.
+        consumer_reference_resolver
+            CONTROL-only candidate resolver, not a publication decision.
+        reference_catalog, reference_search
+            Audience-aware library and private page index. Missing providers
+            must not trigger backend discovery or expose unreviewed records.
+        """
+        self.configuration: ProjectKoiosAppConfiguration = (
+            configuration or ProjectKoiosAppConfiguration()
+        )
         self.courses = PublicCourseRepository(
             self.configuration.courses.catalog_path
         )
@@ -119,7 +143,7 @@ class ProjectKoiosApp:
         self.projects = PublicProjectRepository(
             self.configuration.projects.catalog_path
         )
-        control_profile = (
+        control_profile: bool = (
             self.configuration.deployment_profile is DeploymentProfile.CONTROL
         )
         project_reference_intake_provider = project_reference_intake
@@ -161,14 +185,14 @@ class ProjectKoiosApp:
         self.app.include_router(create_publications_router(self.publications))
 
         if reference_catalog is None:
-            reference_catalog = UnavailableReferenceLibraryProvider()
+            reference_catalog = library.UnavailableReferenceLibraryProvider()
         self.app.include_router(
-            create_reference_catalog_router(
+            router=library_routes.create_reference_catalog_router(
                 provider=reference_catalog,
                 scope=(
-                    ReferenceCatalogScope.CONTROL
+                    library.ReferenceCatalogScope.CONTROL
                     if control_profile
-                    else ReferenceCatalogScope.PUBLIC
+                    else library.ReferenceCatalogScope.PUBLIC
                 ),
             )
         )
@@ -252,19 +276,19 @@ class ProjectKoiosApp:
                     repository=snapshot_store,
                 )
             self._register_control_routes(
-                services,
-                github_tasks,
-                organizer,
-                transcript_reviews,
-                transcripts,
-                citation_documents,
-                project_reference_intake_provider,
-                authority_actions,
-                reference_resolver,
+                services=services,
+                github_tasks=github_tasks,
+                organizer=organizer,
+                transcript_reviews=transcript_reviews,
+                transcripts=transcripts,
+                citation_documents=citation_documents,
+                project_reference_intake=project_reference_intake_provider,
+                course_reference_authority=authority_actions,
+                consumer_reference_resolver=reference_resolver,
             )
 
     def _register_reference_control_routes(
-        self, *, search: ReferenceSearchProvider | None
+        self, *, search: library.ReferenceSearchProvider | None
     ) -> None:
         """Keep page search and processing resources out of public builds.
 
@@ -274,19 +298,19 @@ class ProjectKoiosApp:
             Owner-backed page search, not the general search service. The
             pinned Search package has no compatible page-index constructor.
         """
-        from projectkoios.api.routers.transcript_processing import (
-            create_transcript_processing_router,
-        )
-        from projectkoios.api.transcript_processing import (
-            TranscriptProcessingRepository,
-        )
+        import projectkoios.api.routers.transcript_processing as routes
+        import projectkoios.api.transcript_processing as processing
 
         if search is None:
-            search = UnavailableReferenceLibraryProvider()
-        self.app.include_router(create_reference_search_router(provider=search))
+            search = library.UnavailableReferenceLibraryProvider()
         self.app.include_router(
-            create_transcript_processing_router(
-                repository=TranscriptProcessingRepository(
+            router=library_routes.create_reference_search_router(
+                provider=search
+            )
+        )
+        self.app.include_router(
+            router=routes.create_transcript_processing_router(
+                repository=processing.TranscriptProcessingRepository(
                     configuration=self.configuration.reference_page_resolution
                     or ReferencePageResolutionConfiguration()
                 )
@@ -295,6 +319,7 @@ class ProjectKoiosApp:
 
     def _register_control_routes(
         self,
+        *,
         services: ProjectKoiosServices | None,
         github_tasks: GitHubTaskProvider | None,
         organizer: OrganizerProvider | None,
@@ -307,7 +332,22 @@ class ProjectKoiosApp:
         ),
         consumer_reference_resolver: ConsumerReferenceResolver | None,
     ) -> None:
-        control_services = services or create_services(self.configuration)
+        """Install operator capabilities only after selecting CONTROL.
+
+        Parameters
+        ----------
+        services, github_tasks, organizer
+            Runtime services and optional task and organizer providers.
+        transcript_reviews, transcripts, citation_documents
+            Review and reading ports, independent of live processing.
+        project_reference_intake, course_reference_authority
+            Owner-backed receipt and authority actions.
+        consumer_reference_resolver
+            Optional lookup interface without publication authority.
+        """
+        control_services: ProjectKoiosServices = services or create_services(
+            self.configuration
+        )
         citation_review = self.configuration.citation_review
         citation_reviews = CitationReviewRepository(
             citation_review.bundle_path,
@@ -414,10 +454,32 @@ class ProjectKoiosApp:
         ) = None,
         consumer_reference_resolver: ConsumerReferenceResolver | None = None,
         *,
-        reference_catalog: ReferenceCatalogProvider | None = None,
-        reference_search: ReferenceSearchProvider | None = None,
+        reference_catalog: library.ReferenceCatalogProvider | None = None,
+        reference_search: library.ReferenceSearchProvider | None = None,
     ) -> FastAPI:
-        projectkoios_app = cls(
+        """Build an ASGI application with the same ports as the constructor.
+
+        Parameters
+        ----------
+        configuration
+            Fixed deployment profile and owner settings.
+        services, github_tasks, organizer
+            Optional operational services for CONTROL.
+        transcript_reviews, transcripts, citation_documents
+            Optional document and review providers.
+        project_reference_intake, course_reference_authority
+            Receipt and decision capabilities for CONTROL.
+        consumer_reference_resolver
+            Optional candidate lookup service.
+        reference_catalog, reference_search
+            Catalog for the deployment audience and CONTROL-only page search.
+
+        Returns
+        -------
+        FastAPI
+            Configured application without network listeners.
+        """
+        projectkoios_app: ProjectKoiosApp = cls(
             configuration=configuration,
             services=services,
             github_tasks=github_tasks,

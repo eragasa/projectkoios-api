@@ -6,93 +6,80 @@ resources; no request supplies a filesystem path or triggers processing.
 
 from __future__ import annotations
 
+import contextlib
+import dataclasses
+import datetime as dt
 import fcntl
 import hashlib
 import json
 import math
+import os
+import pathlib
 import re
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass
-from datetime import UTC, datetime
-from pathlib import Path, PurePosixPath
 from typing import Any, cast
-from urllib.parse import quote
 
-from projectkoios.api.boundary_models import OpaqueId, SafeRelativePosixPath
-from projectkoios.api.config import ReferencePageResolutionConfiguration
-from projectkoios.api.transcript_processing_models import (
-    ChosenSourceCounts,
-    DeficientPageCounts,
-    TranscriptProcessingCurrentResponse,
-    TranscriptProcessingDocumentResponse,
-    TranscriptProcessingDocumentStatus,
-    TranscriptProcessingEnrichmentAvailability,
-    TranscriptProcessingEquationCounts,
-    TranscriptProcessingEquationDisplayMode,
-    TranscriptProcessingEquationResponse,
-    TranscriptProcessingEquationRole,
-    TranscriptProcessingEquationStatus,
-    TranscriptProcessingFailureResponse,
-    TranscriptProcessingFigureAssociationResponse,
-    TranscriptProcessingFigureAssociationRole,
-    TranscriptProcessingFigureResponse,
-    TranscriptProcessingFigureStatus,
-    TranscriptProcessingPageEnrichmentResponse,
-    TranscriptProcessingPageEvidenceResponse,
-    TranscriptProcessingReviewStatus,
-    TranscriptProcessingRunResponse,
-    TranscriptProcessingRunStatus,
-    TranscriptProcessingTranscriptPageResponse,
-    TranscriptProcessingTranscriptResponse,
+import projectkoios.api.boundary_models as boundary
+import projectkoios.api.config as config
+import projectkoios.api.transcript_processing_models as models
+import projectkoios.base as base
+import pydantic
+
+type _JsonValue = (
+    str | int | float | bool | None | list[_JsonValue] | dict[str, _JsonValue]
 )
-from pydantic import ValidationError
 
-_MAX_DATABASE_BYTES = 1_000_000_000
-_MAX_SOURCE_METADATA_BYTES = 100_000
-_MAX_TRANSCRIPT_BYTES = 200_000_000
-_MAX_COMPOSED_PAGE_BYTES = 5_000_000
-_MAX_COMPOSED_TRANSCRIPT_BYTES = 100_000_000
-_MAX_TRANSCRIPT_PAGES = 10_000
-_MAX_TRANSCRIPT_TOTAL_TEXT_CHARACTERS = 20_000_000
-_MAX_SOURCE_PDF_BYTES = 1_000_000_000
-_MAX_MULTIMODAL_PROGRESS_BYTES = 100_000
-_MAX_ENRICHED_TRANSCRIPT_BYTES = 128_000_000
-_MAX_ENRICHMENT_CHUNK_BYTES = 20_000_000
-_MAX_ENRICHMENT_IMAGE_BYTES = 20_000_000
-_MAX_ENRICHMENT_ITEMS_PER_PAGE = 256
-_RECENT_FAILURE_LIMIT = 20
-_ALLOWED_PAGE_STATUSES = frozenset(
+# Bound even the portions of upstream metadata not displayed by the API.
+_MAX_JSON_DEPTH: int = 32
+_MAX_JSON_MEMBERS: int = 100_000
+_MAX_JSON_TEXT: int = 2_000_000
+_MAX_DATABASE_BYTES: int = 1_000_000_000
+_MAX_SOURCE_METADATA_BYTES: int = 100_000
+_MAX_TRANSCRIPT_BYTES: int = 200_000_000
+_MAX_COMPOSED_PAGE_BYTES: int = 5_000_000
+_MAX_COMPOSED_TRANSCRIPT_BYTES: int = 100_000_000
+_MAX_TRANSCRIPT_PAGES: int = 10_000
+_MAX_TRANSCRIPT_TOTAL_TEXT_CHARACTERS: int = 20_000_000
+_MAX_SOURCE_PDF_BYTES: int = 1_000_000_000
+_MAX_MULTIMODAL_PROGRESS_BYTES: int = 100_000
+_MAX_ENRICHED_TRANSCRIPT_BYTES: int = 128_000_000
+_MAX_ENRICHMENT_CHUNK_BYTES: int = 20_000_000
+_MAX_ENRICHMENT_IMAGE_BYTES: int = 20_000_000
+_MAX_ENRICHMENT_ITEMS_PER_PAGE: int = 256
+_RECENT_FAILURE_LIMIT: int = 20
+_ALLOWED_PAGE_STATUSES: frozenset[str] = frozenset(
     {"pending", "running", "succeeded", "failed"}
 )
-_ALLOWED_CHOSEN_SOURCES = frozenset({"native", "ocr", "ollama"})
-_SHA256_TEXT = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", re.I)
-_MULTIMODAL_DOCUMENT_DIRECTORY = re.compile(
-    r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+_ALLOWED_CHOSEN_SOURCES: frozenset[str] = frozenset({"native", "ocr", "ollama"})
+_SHA256_TEXT: re.Pattern[str] = re.compile(
+    pattern=r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", flags=re.I
 )
-_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_MULTIMODAL_DOCUMENT_DIRECTORY: re.Pattern[str] = re.compile(
+    pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+)
+_PNG_SIGNATURE: bytes = b"\x89PNG\r\n\x1a\n"
 
 
-@dataclass(frozen=True, slots=True)
-class _EnrichmentImageAsset:
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class _EnrichmentImageAsset(base.DataObjectModel):
     """Bind a private artifact location to its expected byte identity."""
 
-    relative_path: Path
+    relative_path: pathlib.Path
     expected_sha256: str
 
 
-@dataclass(frozen=True, slots=True)
-class _EnrichmentPageProjection:
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class _EnrichmentPageProjection(base.DataObjectModel):
     """Keep a display page separate from its two ordered media lists."""
 
-    response: TranscriptProcessingPageEnrichmentResponse
+    response: models.TranscriptProcessingPageEnrichmentResponse
     equation_assets: tuple[_EnrichmentImageAsset, ...]
     figure_assets: tuple[_EnrichmentImageAsset, ...]
 
 
-@dataclass(frozen=True, slots=True)
-class _EnrichmentProjection:
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class _EnrichmentProjection(base.DataObjectModel):
     """Align optional enrichment with the baseline physical page order."""
 
     pages: tuple[_EnrichmentPageProjection, ...]
@@ -115,7 +102,8 @@ class TranscriptProcessingRepository:
 
     def __init__(
         self,
-        configuration: ReferencePageResolutionConfiguration,
+        *,
+        configuration: config.ReferencePageResolutionConfiguration,
     ) -> None:
         """Bind explicit roots without opening anything before a read.
 
@@ -124,15 +112,30 @@ class TranscriptProcessingRepository:
         configuration
             Page-resolution owner locations for this CONTROL runtime.
         """
-        self._configuration: ReferencePageResolutionConfiguration = (
+        self._configuration: config.ReferencePageResolutionConfiguration = (
             configuration
         )
 
-    def active_run(self) -> TranscriptProcessingRunResponse:
-        """Project counts and recent failures from one read transaction."""
+    def active_run(self) -> models.TranscriptProcessingRunResponse:
+        """Project counts and recent failures from one read transaction.
+
+        Returns
+        -------
+        TranscriptProcessingRunResponse
+            Current document queue and bounded failure summary.
+
+        Raises
+        ------
+        TranscriptProcessingNotFound
+            The requested selection does not exist.
+        TranscriptProcessingUnavailable
+            Required owner inputs are unavailable.
+        TranscriptProcessingMalformed
+            The selected owner records are inconsistent.
+        """
         try:
             with self._connection() as connection:
-                rows = connection.execute(
+                rows: list[sqlite3.Row] = connection.execute(
                     """
                     SELECT q.priority, q.source_relative_path,
                            COUNT(p.page_index) AS total,
@@ -165,8 +168,8 @@ class TranscriptProcessingRepository:
                 ).fetchall()
                 if not rows:
                     raise TranscriptProcessingNotFound
-                self._validate_page_states(connection)
-                current_rows = connection.execute(
+                self._validate_page_states(connection=connection)
+                current_rows: list[sqlite3.Row] = connection.execute(
                     """
                     SELECT q.priority, p.page_index,
                            (
@@ -183,7 +186,7 @@ class TranscriptProcessingRepository:
                     LIMIT 2
                     """
                 ).fetchall()
-                failure_rows = connection.execute(
+                failure_rows: list[sqlite3.Row] = connection.execute(
                     """
                     SELECT q.priority, p.page_index, p.error_code,
                            p.updated_unix_seconds
@@ -205,37 +208,65 @@ class TranscriptProcessingRepository:
             raise TranscriptProcessingMalformed from error
 
         try:
-            return self._run_response(rows, current_rows, failure_rows)
-        except (KeyError, TypeError, ValueError, ValidationError) as error:
+            return self._run_response(
+                rows=rows, current_rows=current_rows, failure_rows=failure_rows
+            )
+        except (
+            KeyError,
+            TypeError,
+            ValueError,
+            pydantic.ValidationError,
+        ) as error:
             raise TranscriptProcessingMalformed from error
 
-    def source_path(self, document_id: str) -> Path:
-        """Resolve the selected PDF against queue and corpus metadata."""
-        row: sqlite3.Row = self._document_row(document_id)
-        source_sha256 = str(row["source_sha256"])
+    def source_path(self, *, document_id: str) -> pathlib.Path:
+        """Resolve the selected PDF against queue and corpus metadata.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+
+        Returns
+        -------
+        Path
+            Validated local PDF path for the HTTP streaming response only.
+
+        Raises
+        ------
+        TranscriptProcessingNotFound
+            The requested selection does not exist.
+        TranscriptProcessingUnavailable
+            Required owner inputs are unavailable.
+        TranscriptProcessingMalformed
+            The selected owner records are inconsistent.
+        """
+        row: sqlite3.Row = self._document_row(document_id=document_id)
+        source_sha256: str = str(row["source_sha256"])
         corpus_root, _ = self._roots()
-        metadata_path = self._regular_file(
-            corpus_root,
-            Path(source_sha256) / "source.json",
+        metadata_path: pathlib.Path = self._regular_file(
+            root=corpus_root,
+            relative=pathlib.Path(source_sha256) / "source.json",
             maximum_bytes=_MAX_SOURCE_METADATA_BYTES,
         )
-        metadata: dict[str, Any] = self._json_object(metadata_path)
+        metadata: dict[str, Any] = self._json_object(path=metadata_path)
         if (
             metadata.get("source_sha256") != source_sha256
+            or type(metadata.get("source_byte_size")) is not int
             or metadata.get("source_byte_size") != row["source_byte_size"]
             or metadata.get("source_relative_path")
             != row["source_relative_path"]
         ):
             raise TranscriptProcessingMalformed
-        source = self._regular_file(
-            corpus_root,
-            Path(source_sha256) / "document.pdf",
+        source: pathlib.Path = self._regular_file(
+            root=corpus_root,
+            relative=pathlib.Path(source_sha256) / "document.pdf",
             maximum_bytes=_MAX_SOURCE_PDF_BYTES,
         )
         try:
             if source.stat().st_size != row["source_byte_size"]:
                 raise TranscriptProcessingMalformed
-            with source.open("rb") as stream:
+            with source.open(mode="rb") as stream:
                 if stream.read(5) != b"%PDF-":
                     raise TranscriptProcessingMalformed
         except OSError as error:
@@ -244,17 +275,40 @@ class TranscriptProcessingRepository:
 
     def page_evidence(
         self,
+        *,
         document_id: str,
         physical_page: int,
-    ) -> TranscriptProcessingPageEvidenceResponse:
-        """Read native and resolved text only for a queued deficient page."""
+    ) -> models.TranscriptProcessingPageEvidenceResponse:
+        """Read native and resolved text only for a queued deficient page.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        physical_page
+            One-based page number independent of printed labels.
+
+        Returns
+        -------
+        TranscriptProcessingPageEvidenceResponse
+            Native text and any verified resolved text.
+
+        Raises
+        ------
+        TranscriptProcessingNotFound
+            The requested selection does not exist.
+        TranscriptProcessingUnavailable
+            Required owner inputs are unavailable.
+        TranscriptProcessingMalformed
+            The selected owner records are inconsistent.
+        """
         page_index: int = physical_page - 1
         if page_index < 0:
             raise TranscriptProcessingNotFound
-        queue_position = _queue_position(document_id)
+        queue_position: int = self._queue_position(document_id=document_id)
         try:
             with self._connection() as connection:
-                row = connection.execute(
+                row: sqlite3.Row | None = connection.execute(
                     """
                     SELECT p.source_sha256, p.page_id, p.printed_page_label,
                            p.native_text_sha256, p.native_text_utf8_bytes,
@@ -275,19 +329,23 @@ class TranscriptProcessingRepository:
         if row is None:
             raise TranscriptProcessingNotFound
         try:
-            self._validate_one_page_state(row)
-            source_sha256 = str(row["source_sha256"])
-            native = self._native_page(source_sha256, physical_page, row)
-            composed_text = self._composed_text(
-                source_sha256,
-                physical_page,
-                row,
+            self._validate_one_page_state(row=row)
+            source_sha256: str = str(row["source_sha256"])
+            native: dict[str, Any] = self._native_page(
+                source_sha256=source_sha256,
+                physical_page=physical_page,
+                status_row=row,
             )
-            return TranscriptProcessingPageEvidenceResponse(
+            composed_text: str | None = self._composed_text(
+                source_sha256=source_sha256,
+                physical_page=physical_page,
+                row=row,
+            )
+            return models.TranscriptProcessingPageEvidenceResponse(
                 document_id=document_id,
                 physical_page=physical_page,
                 printed_page_label=native.get("printed_page_label"),
-                status=_page_status(str(row["status"])),
+                status=self._page_status(value=str(row["status"])),
                 chosen_source=row["chosen_source"],
                 native_text=native["text"],
                 composed_text=composed_text,
@@ -296,19 +354,52 @@ class TranscriptProcessingRepository:
             raise
         except TranscriptProcessingNotFound:
             raise
-        except (KeyError, TypeError, ValueError, ValidationError) as error:
+        except (
+            KeyError,
+            TypeError,
+            ValueError,
+            pydantic.ValidationError,
+        ) as error:
             raise TranscriptProcessingMalformed from error
 
     def transcript(
         self,
-        document_id: str,
         *,
+        document_id: str,
         offset: int,
         limit: int,
         query: str | None,
         chosen_source: str | None,
-    ) -> TranscriptProcessingTranscriptResponse:
-        """Filter a completed document before slicing the requested window."""
+    ) -> models.TranscriptProcessingTranscriptResponse:
+        """Filter a completed document before slicing the requested window.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        offset
+            Number of matching records to skip.
+        limit
+            Maximum number of matching records to return.
+        query
+            Optional case-insensitive substring applied before paging.
+        chosen_source
+            Optional source label limiting the transcript window.
+
+        Returns
+        -------
+        TranscriptProcessingTranscriptResponse
+            Window of matching pages and counts before pagination.
+
+        Raises
+        ------
+        TranscriptProcessingNotFound
+            The requested selection does not exist.
+        TranscriptProcessingUnavailable
+            Required owner inputs are unavailable.
+        TranscriptProcessingMalformed
+            The selected owner records are inconsistent.
+        """
         if (
             not 0 <= offset <= _MAX_TRANSCRIPT_PAGES
             or not 1 <= limit <= 50
@@ -319,15 +410,19 @@ class TranscriptProcessingRepository:
             )
         ):
             raise TranscriptProcessingNotFound
-        row, payload = self._transcript_payload(document_id)
-        pages = cast(list[dict[str, Any]], payload["pages"])
-        enrichment = self._enrichment_projection(
-            document_id,
-            row,
-            payload,
+        row, payload = self._transcript_payload(document_id=document_id)
+        pages: list[dict[str, Any]] = cast(
+            list[dict[str, Any]], payload["pages"]
         )
-        query_folded = query.casefold() if query is not None else None
-        matching = [
+        enrichment: _EnrichmentProjection = self._enrichment_projection(
+            document_id=document_id,
+            row=row,
+            transcript=payload,
+        )
+        query_folded: str | None = (
+            query.casefold() if query is not None else None
+        )
+        matching: list[dict[str, Any]] = [
             page
             for page in pages
             if (
@@ -338,20 +433,24 @@ class TranscriptProcessingRepository:
                 chosen_source is None or page["chosen_source"] == chosen_source
             )
         ]
-        window = matching[offset : offset + limit]
-        return TranscriptProcessingTranscriptResponse(
+        window: list[dict[str, Any]] = matching[offset : offset + limit]
+        return models.TranscriptProcessingTranscriptResponse(
             document_id=document_id,
-            operator_label=PurePosixPath(str(row["source_relative_path"])).name,
-            status=TranscriptProcessingDocumentStatus.COMPLETE,
+            operator_label=pathlib.PurePosixPath(
+                str(row["source_relative_path"])
+            ).name,
+            status=models.TranscriptProcessingDocumentStatus.COMPLETE,
             total_pages=len(pages),
             matching_pages=len(matching),
             offset=offset,
             limit=limit,
             pages=tuple(
                 self._transcript_page_response(
-                    document_id,
-                    page,
-                    enrichment.pages[int(page["page_index"])].response,
+                    document_id=document_id,
+                    page=page,
+                    enrichment=enrichment.pages[
+                        int(page["page_index"])
+                    ].response,
                 )
                 for page in window
             ),
@@ -359,69 +458,127 @@ class TranscriptProcessingRepository:
 
     def transcript_page(
         self,
+        *,
         document_id: str,
         physical_page: int,
-    ) -> TranscriptProcessingTranscriptPageResponse:
-        """Select one physical page, independent of printed page labels."""
+    ) -> models.TranscriptProcessingTranscriptPageResponse:
+        """Select one physical page, independent of printed page labels.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        physical_page
+            One-based page number independent of printed labels.
+
+        Returns
+        -------
+        TranscriptProcessingTranscriptPageResponse
+            Ordered text and page-local enrichment information.
+
+        Raises
+        ------
+        TranscriptProcessingNotFound
+            The requested selection does not exist.
+        TranscriptProcessingUnavailable
+            Required owner inputs are unavailable.
+        TranscriptProcessingMalformed
+            The selected owner records are inconsistent.
+        """
         if physical_page < 1:
             raise TranscriptProcessingNotFound
-        row, payload = self._transcript_payload(document_id)
-        pages = cast(list[dict[str, Any]], payload["pages"])
+        row, payload = self._transcript_payload(document_id=document_id)
+        pages: list[dict[str, Any]] = cast(
+            list[dict[str, Any]], payload["pages"]
+        )
         if physical_page > len(pages):
             raise TranscriptProcessingNotFound
-        enrichment = self._enrichment_projection(
-            document_id,
-            row,
-            payload,
+        enrichment: _EnrichmentProjection = self._enrichment_projection(
+            document_id=document_id,
+            row=row,
+            transcript=payload,
         )
         return self._transcript_page_response(
-            document_id,
-            pages[physical_page - 1],
-            enrichment.pages[physical_page - 1].response,
+            document_id=document_id,
+            page=pages[physical_page - 1],
+            enrichment=enrichment.pages[physical_page - 1].response,
         )
 
     def enrichment_image(
         self,
+        *,
         document_id: str,
         physical_page: int,
-        *,
         kind: str,
         asset_id: str,
     ) -> bytes:
-        """Serve a page-scoped image after checking the current owner digest."""
+        """Serve a page-scoped image after checking the current owner digest.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        physical_page
+            One-based page number independent of printed labels.
+        kind
+            Page-local asset collection: equations or figures.
+        asset_id
+            Canonical page-local media identifier.
+
+        Returns
+        -------
+        bytes
+            Selected image with its byte identity checked.
+
+        Raises
+        ------
+        TranscriptProcessingNotFound
+            The requested selection does not exist.
+        TranscriptProcessingUnavailable
+            Required owner inputs are unavailable.
+        TranscriptProcessingMalformed
+            The selected owner records are inconsistent.
+        """
         if physical_page < 1 or kind not in {"equations", "figures"}:
             raise TranscriptProcessingNotFound
-        row, payload = self._transcript_payload(document_id)
-        pages = cast(list[dict[str, Any]], payload["pages"])
+        row, payload = self._transcript_payload(document_id=document_id)
+        pages: list[dict[str, Any]] = cast(
+            list[dict[str, Any]], payload["pages"]
+        )
         if physical_page > len(pages):
             raise TranscriptProcessingNotFound
-        projection = self._enrichment_projection(document_id, row, payload)
-        page = projection.pages[physical_page - 1]
-        prefix = "equation-" if kind == "equations" else "figure-"
+        projection: _EnrichmentProjection = self._enrichment_projection(
+            document_id=document_id, row=row, transcript=payload
+        )
+        page: _EnrichmentPageProjection = projection.pages[physical_page - 1]
+        prefix: str = "equation-" if kind == "equations" else "figure-"
         if not asset_id.startswith(prefix):
             raise TranscriptProcessingNotFound
         try:
-            position = int(asset_id.removeprefix(prefix))
+            position: int = int(asset_id.removeprefix(prefix))
         except ValueError as error:
             raise TranscriptProcessingNotFound from error
         if asset_id != f"{prefix}{position:03d}" or position < 1:
             raise TranscriptProcessingNotFound
-        assets = (
+        assets: tuple[_EnrichmentImageAsset, ...] = (
             page.equation_assets if kind == "equations" else page.figure_assets
         )
         if position > len(assets):
             raise TranscriptProcessingNotFound
-        document_root = self._multimodal_document_root(row)
+        document_root: pathlib.Path | None = self._multimodal_document_root(
+            row=row
+        )
         if document_root is None:
             raise TranscriptProcessingNotFound
-        asset = assets[position - 1]
-        path = self._regular_file(
-            document_root,
-            asset.relative_path,
+        asset: _EnrichmentImageAsset = assets[position - 1]
+        path: pathlib.Path = self._regular_file(
+            root=document_root,
+            relative=asset.relative_path,
             maximum_bytes=_MAX_ENRICHMENT_IMAGE_BYTES,
         )
         try:
-            content = path.read_bytes()
+            with path.open(mode="rb") as stream:
+                content: bytes = stream.read(_MAX_ENRICHMENT_IMAGE_BYTES + 1)
         except OSError as error:
             raise TranscriptProcessingUnavailable from error
         if (
@@ -434,68 +591,89 @@ class TranscriptProcessingRepository:
 
     def _run_response(
         self,
+        *,
         rows: list[sqlite3.Row],
         current_rows: list[sqlite3.Row],
         failure_rows: list[sqlite3.Row],
-    ) -> TranscriptProcessingRunResponse:
+    ) -> models.TranscriptProcessingRunResponse:
+        """Derive progress from one ordered snapshot and the worker lock.
+
+        Parameters
+        ----------
+        rows
+            Queue rows ordered by priority with per-state counts.
+        current_rows
+            At most one active page in the selected queue.
+        failure_rows
+            Recent failures, newest first.
+
+        Returns
+        -------
+        TranscriptProcessingRunResponse
+            Queue projection with elapsed time and optional ETA in
+            seconds.
+        """
         if len(rows) > 10_000 or len(current_rows) > 1:
             raise TranscriptProcessingMalformed
-        positions = [int(row["priority"]) for row in rows]
+        positions: list[int] = [int(row["priority"]) for row in rows]
         if positions != list(range(1, len(rows) + 1)):
             raise TranscriptProcessingMalformed
 
-        documents: list[TranscriptProcessingDocumentResponse] = []
-        first_updated = min(int(row["first_updated"]) for row in rows)
-        last_updated = max(int(row["last_updated"]) for row in rows)
-        total_complete = 0
-        total_pending = 0
-        total_running = 0
-        total_failed = 0
+        documents: list[models.TranscriptProcessingDocumentResponse] = []
+        first_updated: int = min(int(row["first_updated"]) for row in rows)
+        last_updated: int = max(int(row["last_updated"]) for row in rows)
+        total_complete: int = 0
+        total_pending: int = 0
+        total_running: int = 0
+        total_failed: int = 0
         for row in rows:
-            complete = int(row["complete"])
-            running = int(row["running"])
-            failed = int(row["failed"])
-            pending = int(row["pending"])
-            total = int(row["total"])
+            complete: int = int(row["complete"])
+            running: int = int(row["running"])
+            failed: int = int(row["failed"])
+            pending: int = int(row["pending"])
+            total: int = int(row["total"])
             total_complete += complete
             total_running += running
             total_failed += failed
             total_pending += pending
-            source_name = str(row["source_relative_path"])
-            queue_position = int(row["priority"])
-            document_id = _document_id(queue_position)
-            document_status = _document_status(
-                complete=complete,
-                running=running,
-                failed=failed,
-                pending=pending,
+            source_name: str = str(row["source_relative_path"])
+            queue_position: int = int(row["priority"])
+            document_id: str = self._document_id(queue_position=queue_position)
+            document_status: models.TranscriptProcessingDocumentStatus = (
+                self._document_status(
+                    complete=complete,
+                    running=running,
+                    failed=failed,
+                    pending=pending,
+                )
             )
             documents.append(
-                TranscriptProcessingDocumentResponse(
+                models.TranscriptProcessingDocumentResponse(
                     document_id=document_id,
-                    operator_label=PurePosixPath(source_name).name,
-                    source_name=SafeRelativePosixPath(source_name),
+                    operator_label=pathlib.PurePosixPath(source_name).name,
+                    source_name=boundary.SafeRelativePosixPath(
+                        value=source_name
+                    ),
                     source_href=(
-                        "/transcript-processing/documents/"
-                        f"{quote(document_id, safe='')}/source"
+                        f"/transcript-processing/documents/{document_id}/source"
                     ),
                     transcript_href=(
                         "/transcript-processing/documents/"
-                        f"{quote(document_id, safe='')}/transcript"
+                        f"{document_id}/transcript"
                         if document_status
-                        is TranscriptProcessingDocumentStatus.COMPLETE
+                        is models.TranscriptProcessingDocumentStatus.COMPLETE
                         else None
                     ),
                     queue_position=queue_position,
                     status=document_status,
-                    deficient_pages=DeficientPageCounts(
+                    deficient_pages=models.DeficientPageCounts(
                         total=total,
                         complete=complete,
                         running=running,
                         failed=failed,
                         pending=pending,
                     ),
-                    chosen_sources=ChosenSourceCounts(
+                    chosen_sources=models.ChosenSourceCounts(
                         native=int(row["native"]),
                         ocr=int(row["ocr"]),
                         ollama=int(row["ollama"]),
@@ -503,49 +681,53 @@ class TranscriptProcessingRepository:
                 )
             )
 
-        has_live_lock = self._run_lock_is_held()
+        has_live_lock: bool = self._run_lock_is_held()
         if total_pending or total_running:
-            run_status = (
-                TranscriptProcessingRunStatus.RUNNING
+            run_status: models.TranscriptProcessingRunStatus = (
+                models.TranscriptProcessingRunStatus.RUNNING
                 if has_live_lock
-                else TranscriptProcessingRunStatus.FAILED
+                else models.TranscriptProcessingRunStatus.FAILED
             )
         elif total_failed:
-            run_status = TranscriptProcessingRunStatus.FAILED
+            run_status = models.TranscriptProcessingRunStatus.FAILED
         else:
-            run_status = TranscriptProcessingRunStatus.COMPLETE
+            run_status = models.TranscriptProcessingRunStatus.COMPLETE
 
-        now = int(datetime.now(UTC).timestamp())
-        elapsed_end = (
+        now: int = int(dt.datetime.now(tz=dt.UTC).timestamp())
+        elapsed_end: int = (
             max(now, last_updated)
-            if run_status is TranscriptProcessingRunStatus.RUNNING
+            if run_status is models.TranscriptProcessingRunStatus.RUNNING
             else last_updated
         )
-        elapsed = max(0, elapsed_end - first_updated)
-        remaining = total_pending + total_running
+        elapsed: int = max(0, elapsed_end - first_updated)
+        remaining: int = total_pending + total_running
         estimated_remaining: int | None = None
         if (
-            run_status is TranscriptProcessingRunStatus.RUNNING
+            run_status is models.TranscriptProcessingRunStatus.RUNNING
             and total_complete > 0
         ):
             estimated_remaining = math.ceil(
                 (elapsed / total_complete) * remaining
             )
 
-        current = None
+        current: models.TranscriptProcessingCurrentResponse | None = None
         if current_rows:
             row = current_rows[0]
-            current = TranscriptProcessingCurrentResponse(
-                document_id=_document_id(int(row["priority"])),
+            current = models.TranscriptProcessingCurrentResponse(
+                document_id=self._document_id(
+                    queue_position=int(row["priority"])
+                ),
                 physical_page=int(row["page_index"]) + 1,
                 deficient_page_position=int(row["deficient_page_position"]),
             )
-        failures = tuple(self._failure(row) for row in failure_rows)
-        return TranscriptProcessingRunResponse(
-            run_id=_run_id(first_updated),
+        failures: tuple[models.TranscriptProcessingFailureResponse, ...] = (
+            tuple(self._failure(row=row) for row in failure_rows)
+        )
+        return models.TranscriptProcessingRunResponse(
+            run_id=self._run_id(started_unix_seconds=first_updated),
             status=run_status,
-            started_at_utc=_utc_timestamp(first_updated),
-            updated_at_utc=_utc_timestamp(last_updated),
+            started_at_utc=self._utc_timestamp(unix_seconds=first_updated),
+            updated_at_utc=self._utc_timestamp(unix_seconds=last_updated),
             elapsed_seconds=elapsed,
             estimated_remaining_seconds=estimated_remaining,
             current=current,
@@ -553,33 +735,61 @@ class TranscriptProcessingRepository:
             recent_failures=failures,
         )
 
-    def _failure(self, row: sqlite3.Row) -> TranscriptProcessingFailureResponse:
-        owner_error_code = row["error_code"]
+    def _failure(
+        self, *, row: sqlite3.Row
+    ) -> models.TranscriptProcessingFailureResponse:
+        """Reduce a failure to a stable page ID and safe operator message.
+
+        Parameters
+        ----------
+        row
+            Selected owner row from the current queue snapshot.
+
+        Returns
+        -------
+        TranscriptProcessingFailureResponse
+            Operator-safe status for the selected physical page.
+        """
+        owner_error_code: str | None = row["error_code"]
         if not isinstance(owner_error_code, str) or not owner_error_code:
             raise TranscriptProcessingMalformed
-        error_code = (
+        error_code: str = (
             "page-resolution-failed"
-            if _SHA256_TEXT.search(owner_error_code) is not None
+            if _SHA256_TEXT.search(string=owner_error_code) is not None
             else owner_error_code
         )
-        queue_position = int(row["priority"])
-        physical_page = int(row["page_index"]) + 1
-        return TranscriptProcessingFailureResponse(
-            failure_id=OpaqueId(
-                f"failure-{queue_position:02d}-{physical_page:06d}"
+        queue_position: int = int(row["priority"])
+        physical_page: int = int(row["page_index"]) + 1
+        return models.TranscriptProcessingFailureResponse(
+            failure_id=boundary.OpaqueId(
+                value=f"failure-{queue_position:02d}-{physical_page:06d}"
             ),
-            document_id=_document_id(queue_position),
+            document_id=self._document_id(queue_position=queue_position),
             physical_page=physical_page,
             code=error_code,
             display_message=f"Page resolution failed ({error_code}).",
-            occurred_at_utc=_utc_timestamp(int(row["updated_unix_seconds"])),
+            occurred_at_utc=self._utc_timestamp(
+                unix_seconds=int(row["updated_unix_seconds"])
+            ),
         )
 
-    def _document_row(self, document_id: str) -> sqlite3.Row:
-        queue_position = _queue_position(document_id)
+    def _document_row(self, *, document_id: str) -> sqlite3.Row:
+        """Require queue membership before looking up any backing files.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+
+        Returns
+        -------
+        sqlite3.Row
+            Document metadata including the count of incomplete pages.
+        """
+        queue_position: int = self._queue_position(document_id=document_id)
         try:
             with self._connection() as connection:
-                row = connection.execute(
+                row: sqlite3.Row | None = connection.execute(
                     """
                     SELECT q.source_sha256, d.source_byte_size,
                            q.source_relative_path,
@@ -601,20 +811,33 @@ class TranscriptProcessingRepository:
             raise TranscriptProcessingMalformed from error
         if row is None:
             raise TranscriptProcessingNotFound
-        return cast(sqlite3.Row, row)
+        return row
 
     def _transcript_payload(
         self,
+        *,
         document_id: str,
     ) -> tuple[sqlite3.Row, dict[str, Any]]:
-        row = self._document_row(document_id)
+        """Validate completion and page identity before serving any text.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+
+        Returns
+        -------
+        tuple[sqlite3.Row, dict[str, Any]]
+            Selected queue metadata and the matching completed transcript.
+        """
+        row: sqlite3.Row = self._document_row(document_id=document_id)
         if int(row["incomplete_pages"]) != 0:
             raise TranscriptProcessingNotFound
-        source_sha256 = str(row["source_sha256"])
+        source_sha256: str = str(row["source_sha256"])
         _, resolution_root = self._roots()
-        transcript_path = self._regular_file(
-            resolution_root,
-            Path(
+        transcript_path: pathlib.Path = self._regular_file(
+            root=resolution_root,
+            relative=pathlib.Path(
                 "objects",
                 source_sha256[:2],
                 source_sha256,
@@ -622,7 +845,7 @@ class TranscriptProcessingRepository:
             ),
             maximum_bytes=_MAX_COMPOSED_TRANSCRIPT_BYTES,
         )
-        payload: dict[str, Any] = self._json_object(transcript_path)
+        payload: dict[str, Any] = self._json_object(path=transcript_path)
         if (
             type(payload.get("schema_version")) is not int
             or payload.get("schema_version") != 1
@@ -635,12 +858,12 @@ class TranscriptProcessingRepository:
             or not 1 <= payload["page_count"] <= _MAX_TRANSCRIPT_PAGES
         ):
             raise TranscriptProcessingMalformed
-        total_text_characters = 0
+        total_text_characters: int = 0
         for page_index, page in enumerate(payload["pages"]):
             if type(page) is not dict:
                 raise TranscriptProcessingMalformed
-            text = page.get("text")
-            label = page.get("printed_page_label")
+            text: _JsonValue = page.get("text")
+            label: _JsonValue = page.get("printed_page_label")
             if (
                 type(page.get("page_index")) is not int
                 or page.get("page_index") != page_index
@@ -649,6 +872,7 @@ class TranscriptProcessingRepository:
                 or page.get("chosen_source") not in _ALLOWED_CHOSEN_SOURCES
                 or not isinstance(text, str)
                 or len(text) > 2_000_000
+                or type(page.get("text_utf8_byte_length")) is not int
                 or page.get("text_utf8_byte_length") != len(text.encode())
                 or page.get("text_sha256")
                 != hashlib.sha256(text.encode()).hexdigest()
@@ -667,53 +891,90 @@ class TranscriptProcessingRepository:
 
     def _transcript_page_response(
         self,
+        *,
         document_id: str,
         page: dict[str, Any],
-        enrichment: TranscriptProcessingPageEnrichmentResponse,
-    ) -> TranscriptProcessingTranscriptPageResponse:
-        physical_page = int(page["page_index"]) + 1
-        return TranscriptProcessingTranscriptPageResponse(
+        enrichment: models.TranscriptProcessingPageEnrichmentResponse,
+    ) -> models.TranscriptProcessingTranscriptPageResponse:
+        """Convert the zero-based page index to a physical page and PDF link.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        page
+            Validated page record in baseline order.
+        enrichment
+            Display proposals for this physical page only.
+
+        Returns
+        -------
+        TranscriptProcessingTranscriptPageResponse
+            Physical page with link, review state and selected enrichment.
+        """
+        physical_page: int = int(page["page_index"]) + 1
+        return models.TranscriptProcessingTranscriptPageResponse(
             physical_page=physical_page,
             printed_page_label=page["printed_page_label"],
             chosen_source=page["chosen_source"],
             text=page["text"],
             review_status=(
-                TranscriptProcessingReviewStatus.AUTOMATED_UNREVIEWED
+                models.TranscriptProcessingReviewStatus.AUTOMATED_UNREVIEWED
             ),
             pdf_page_href=(
                 "/transcript-processing/documents/"
-                f"{quote(document_id, safe='')}/source#page={physical_page}"
+                f"{document_id}/source#page={physical_page}"
             ),
             enrichment=enrichment,
         )
 
     def _enrichment_projection(
         self,
+        *,
         document_id: str,
         row: sqlite3.Row,
         transcript: dict[str, Any],
     ) -> _EnrichmentProjection:
-        page_count = int(transcript["page_count"])
-        document_root = self._multimodal_document_root(row)
+        """Read optional enrichment without changing baseline text.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        row
+            Selected owner row from the current queue snapshot.
+        transcript
+            Completed transcript used to check page ordering and text.
+
+        Returns
+        -------
+        _EnrichmentProjection
+            One aligned projection for each baseline page.
+        """
+        page_count: int = int(transcript["page_count"])
+        document_root: pathlib.Path | None = self._multimodal_document_root(
+            row=row
+        )
         if document_root is None:
             return self._empty_enrichment_projection(
-                TranscriptProcessingEnrichmentAvailability.UNAVAILABLE,
-                page_count,
+                availability=models.TranscriptProcessingEnrichmentAvailability.UNAVAILABLE,
+                page_count=page_count,
             )
-        progress_path = self._optional_regular_file(
-            document_root,
-            Path("progress.json"),
+        progress_path: pathlib.Path | None = self._optional_regular_file(
+            root=document_root,
+            relative=pathlib.Path("progress.json"),
             maximum_bytes=_MAX_MULTIMODAL_PROGRESS_BYTES,
         )
         if progress_path is None:
             return self._empty_enrichment_projection(
-                TranscriptProcessingEnrichmentAvailability.UNAVAILABLE,
-                page_count,
+                availability=models.TranscriptProcessingEnrichmentAvailability.UNAVAILABLE,
+                page_count=page_count,
             )
-        progress = self._json_object(progress_path)
-        pages_detected = progress.get("pages_detected")
+        progress: dict[str, Any] = self._json_object(path=progress_path)
+        pages_detected: _JsonValue = progress.get("pages_detected")
         if (
-            progress.get("pages_total") != page_count
+            type(progress.get("pages_total")) is not int
+            or progress.get("pages_total") != page_count
             or type(pages_detected) is not int
             or not 0 <= pages_detected <= page_count
             or not isinstance(progress.get("phase"), str)
@@ -721,20 +982,20 @@ class TranscriptProcessingRepository:
             raise TranscriptProcessingMalformed
         if progress["phase"] != "complete":
             return self._empty_enrichment_projection(
-                TranscriptProcessingEnrichmentAvailability.PROCESSING,
-                page_count,
+                availability=models.TranscriptProcessingEnrichmentAvailability.PROCESSING,
+                page_count=page_count,
             )
         if pages_detected != page_count:
             raise TranscriptProcessingMalformed
-        artifacts = progress.get("artifacts")
+        artifacts: _JsonValue = progress.get("artifacts")
         if (
             type(artifacts) is not dict
             or artifacts.get("transcript") != "enriched-transcript.json"
         ):
             raise TranscriptProcessingMalformed
-        artifact_path = self._regular_file(
-            document_root,
-            Path("enriched-transcript.json"),
+        artifact_path: pathlib.Path = self._regular_file(
+            root=document_root,
+            relative=pathlib.Path("enriched-transcript.json"),
             maximum_bytes=_MAX_ENRICHED_TRANSCRIPT_BYTES,
         )
         # Run positions are reusable. The enriched file's mtime alone cannot
@@ -753,14 +1014,40 @@ class TranscriptProcessingRepository:
 
     def _build_enrichment_projection(
         self,
+        *,
         document_id: str,
-        document_root: Path,
-        artifact_path: Path,
+        document_root: pathlib.Path,
+        artifact_path: pathlib.Path,
         transcript: dict[str, Any],
     ) -> _EnrichmentProjection:
-        artifact = self._json_object(artifact_path)
-        baseline_pages = cast(list[dict[str, Any]], transcript["pages"])
-        pages = artifact.get("pages")
+        """Bind enrichment to the exact ordered baseline and chunk evidence.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        document_root
+            Selected directory beneath the configured enrichment root.
+        artifact_path
+            Checked location of the completed enriched transcript.
+        transcript
+            Completed transcript used to check page ordering and text.
+
+        Returns
+        -------
+        _EnrichmentProjection
+            Checked page responses and private media locations.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
+        artifact: dict[str, Any] = self._json_object(path=artifact_path)
+        baseline_pages: list[dict[str, Any]] = cast(
+            list[dict[str, Any]], transcript["pages"]
+        )
+        pages: _JsonValue = artifact.get("pages")
         if (
             type(artifact.get("schema_version")) is not int
             or artifact.get("schema_version") != 1
@@ -770,6 +1057,7 @@ class TranscriptProcessingRepository:
                 "page_ordered_baseline_text_plus_owner_structured_items_"
                 "primary_equations_and_deterministic_figure_artifacts"
             )
+            or type(artifact.get("page_count")) is not int
             or artifact.get("page_count") != len(baseline_pages)
             or type(pages) is not list
             or len(pages) != len(baseline_pages)
@@ -780,42 +1068,52 @@ class TranscriptProcessingRepository:
             primary_assemblies,
             recognition_statuses,
             aggregate_equation_counts,
-        ) = self._equation_metadata(document_root, len(baseline_pages))
-        if artifact.get("equation_counts") != aggregate_equation_counts:
+        ) = self._equation_metadata(
+            document_root=document_root, page_count=len(baseline_pages)
+        )
+        equation_counts: _JsonValue = artifact.get("equation_counts")
+        if (
+            not isinstance(equation_counts, dict)
+            or any(type(count) is not int for count in equation_counts.values())
+            or equation_counts != aggregate_equation_counts
+        ):
             raise TranscriptProcessingMalformed
 
         projected_pages: list[_EnrichmentPageProjection] = []
-        aggregate_figure_count = 0
-        aggregate_associated_figures = 0
-        aggregate_captioned_figures = 0
+        aggregate_figure_count: int = 0
+        aggregate_associated_figures: int = 0
+        aggregate_captioned_figures: int = 0
         for page_offset, (page, baseline) in enumerate(
             zip(pages, baseline_pages, strict=True)
         ):
             if type(page) is not dict:
                 raise TranscriptProcessingMalformed
-            physical_page = page_offset + 1
+            physical_page: int = page_offset + 1
             if (
-                page.get("page_number") != physical_page
+                type(page.get("page_number")) is not int
+                or page.get("page_number") != physical_page
                 or page.get("composed_text") != baseline["text"]
                 or page.get("composed_text_source") != baseline["chosen_source"]
                 or page.get("printed_page_label")
                 != baseline["printed_page_label"]
             ):
                 raise TranscriptProcessingMalformed
-            order_by_owner = self._structured_item_order(page, page_offset)
+            order_by_owner: dict[str, int] = self._structured_item_order(
+                page=page, page_offset=page_offset
+            )
             equations, equation_assets = self._project_equations(
-                document_id,
-                physical_page,
-                page.get("equations"),
-                order_by_owner,
-                primary_assemblies[page_offset],
-                recognition_statuses,
+                document_id=document_id,
+                physical_page=physical_page,
+                raw_equations=page.get("equations"),
+                order_by_owner=order_by_owner,
+                expected_assemblies=primary_assemblies[page_offset],
+                recognition_statuses=recognition_statuses,
             )
             figures, figure_assets = self._project_figures(
-                document_id,
-                physical_page,
-                page.get("figures"),
-                order_by_owner,
+                document_id=document_id,
+                physical_page=physical_page,
+                raw_figures=page.get("figures"),
+                order_by_owner=order_by_owner,
             )
             aggregate_figure_count += len(figures)
             aggregate_associated_figures += sum(
@@ -824,14 +1122,14 @@ class TranscriptProcessingRepository:
             aggregate_captioned_figures += sum(
                 figure.caption is not None for figure in figures
             )
-            counts = page_equation_counts[page_offset]
+            counts: dict[str, int] = page_equation_counts[page_offset]
             projected_pages.append(
                 _EnrichmentPageProjection(
-                    response=TranscriptProcessingPageEnrichmentResponse(
+                    response=models.TranscriptProcessingPageEnrichmentResponse(
                         availability=(
-                            TranscriptProcessingEnrichmentAvailability.AVAILABLE
+                            models.TranscriptProcessingEnrichmentAvailability.AVAILABLE
                         ),
-                        equation_counts=TranscriptProcessingEquationCounts(
+                        equation_counts=models.TranscriptProcessingEquationCounts(
                             **counts
                         ),
                         equations=equations,
@@ -842,8 +1140,12 @@ class TranscriptProcessingRepository:
                     figure_assets=figure_assets,
                 )
             )
-        figure_counts = artifact.get("figure_counts")
-        if type(figure_counts) is not dict or figure_counts != {
+        figure_counts: _JsonValue = artifact.get("figure_counts")
+        if not isinstance(figure_counts, dict) or any(
+            type(count) is not int for count in figure_counts.values()
+        ):
+            raise TranscriptProcessingMalformed
+        if figure_counts != {
             "detected": aggregate_figure_count,
             "with_associations": aggregate_associated_figures,
             "with_captions": aggregate_captioned_figures,
@@ -856,7 +1158,8 @@ class TranscriptProcessingRepository:
 
     def _equation_metadata(
         self,
-        document_root: Path,
+        *,
+        document_root: pathlib.Path,
         page_count: int,
     ) -> tuple[
         list[dict[str, int]],
@@ -864,7 +1167,26 @@ class TranscriptProcessingRepository:
         dict[str, str],
         dict[str, int],
     ]:
-        counts = [
+        """Reconcile assembly tiers with recognition outcomes across chunks.
+
+        Parameters
+        ----------
+        document_root
+            Selected directory beneath the configured enrichment root.
+        page_count
+            Number of physical pages in the baseline document.
+
+        Returns
+        -------
+        tuple
+            Per-page counts, primary IDs, recognition status and totals.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
+        counts: list[dict[str, int]] = [
             {
                 "primary": 0,
                 "auxiliary": 0,
@@ -874,34 +1196,42 @@ class TranscriptProcessingRepository:
             }
             for _ in range(page_count)
         ]
-        primary_assemblies = [set[str]() for _ in range(page_count)]
+        primary_assemblies: list[set[str]] = [
+            set[str]() for _ in range(page_count)
+        ]
         recognition_statuses: dict[str, str] = {}
         for chunk_number in range(1, math.ceil(page_count / 10) + 1):
-            chunk = Path("chunks", f"chunk-{chunk_number:03d}")
-            index_path = self._optional_regular_file(
-                document_root,
-                chunk / "equation-enrichment" / "index.json",
+            chunk: pathlib.Path = pathlib.Path(
+                "chunks", f"chunk-{chunk_number:03d}"
+            )
+            index_path: pathlib.Path | None = self._optional_regular_file(
+                root=document_root,
+                relative=chunk / "equation-enrichment" / "index.json",
                 maximum_bytes=_MAX_ENRICHMENT_CHUNK_BYTES,
             )
             if index_path is None:
-                detection_path = self._regular_file(
-                    document_root,
-                    chunk / "equation-detection.json",
+                detection_path: pathlib.Path = self._regular_file(
+                    root=document_root,
+                    relative=chunk / "equation-detection.json",
                     maximum_bytes=_MAX_ENRICHMENT_CHUNK_BYTES,
                 )
-                detection = self._json_object(detection_path)
+                detection: dict[str, Any] = self._json_object(
+                    path=detection_path
+                )
                 if detection.get("candidates") != []:
                     raise TranscriptProcessingMalformed
                 continue
-            recognition_path = self._regular_file(
-                document_root,
-                chunk / "equation-enrichment" / "recognition.json",
+            recognition_path: pathlib.Path = self._regular_file(
+                root=document_root,
+                relative=chunk / "equation-enrichment" / "recognition.json",
                 maximum_bytes=_MAX_ENRICHMENT_CHUNK_BYTES,
             )
-            index = self._json_object(index_path)
-            recognition = self._json_object(recognition_path)
-            records = index.get("records")
-            proposals = recognition.get("proposals")
+            index: dict[str, Any] = self._json_object(path=index_path)
+            recognition: dict[str, Any] = self._json_object(
+                path=recognition_path
+            )
+            records: _JsonValue = index.get("records")
+            proposals: _JsonValue = recognition.get("proposals")
             if (
                 type(records) is not list
                 or type(proposals) is not list
@@ -913,32 +1243,35 @@ class TranscriptProcessingRepository:
             for proposal in proposals:
                 if type(proposal) is not dict:
                     raise TranscriptProcessingMalformed
-                assembly_id = proposal.get("assembly_id")
-                recognition_status = proposal.get("status")
+                assembly_id: _JsonValue = proposal.get("assembly_id")
+                recognition_status: _JsonValue = proposal.get("status")
                 if (
                     not isinstance(assembly_id, str)
                     or not 1 <= len(assembly_id) <= 500
+                    or not isinstance(recognition_status, str)
                     or recognition_status
                     not in {"proposed", "failed", "not_requested"}
                     or assembly_id in chunk_statuses
                 ):
                     raise TranscriptProcessingMalformed
                 chunk_statuses[assembly_id] = recognition_status
+            matched: set[str] = set()
             for record in records:
                 if type(record) is not dict:
                     raise TranscriptProcessingMalformed
                 assembly_id = record.get("assembly_id")
-                tier = record.get("tier")
-                local_page = record.get("page_index")
+                tier: _JsonValue = record.get("tier")
+                local_page: _JsonValue = record.get("page_index")
                 if (
                     not isinstance(assembly_id, str)
                     or assembly_id not in chunk_statuses
+                    or not isinstance(tier, str)
                     or tier not in {"primary", "auxiliary", "rejected"}
                     or type(local_page) is not int
                     or not 0 <= local_page < 10
                 ):
                     raise TranscriptProcessingMalformed
-                page_offset = (chunk_number - 1) * 10 + local_page
+                page_offset: int = (chunk_number - 1) * 10 + local_page
                 if page_offset >= page_count:
                     raise TranscriptProcessingMalformed
                 counts[page_offset][tier] += 1
@@ -951,12 +1284,11 @@ class TranscriptProcessingRepository:
                     primary_assemblies[page_offset].add(assembly_id)
                 if assembly_id in recognition_statuses:
                     raise TranscriptProcessingMalformed
+                matched.add(assembly_id)
                 recognition_statuses[assembly_id] = recognition_status
-            if set(chunk_statuses) != {
-                cast(str, record["assembly_id"]) for record in records
-            }:
+            if set(chunk_statuses) != matched:
                 raise TranscriptProcessingMalformed
-        aggregate = {
+        aggregate: dict[str, int] = {
             key: sum(page[key] for page in counts)
             for key in (
                 "primary",
@@ -970,24 +1302,45 @@ class TranscriptProcessingRepository:
 
     def _structured_item_order(
         self,
+        *,
         page: dict[str, Any],
         page_offset: int,
     ) -> dict[str, int]:
-        items = page.get("structured_items")
+        """Index the owner reading order within a ten-page chunk.
+
+        Parameters
+        ----------
+        page
+            Validated page record in baseline order.
+        page_offset
+            Zero-based index within the whole document.
+
+        Returns
+        -------
+        dict[str, int]
+            Order index keyed by unique owner identity.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
+        items: _JsonValue = page.get("structured_items")
         if type(items) is not list or len(items) > 100_000:
             raise TranscriptProcessingMalformed
         order_by_owner: dict[str, int] = {}
         for item in items:
             if type(item) is not dict:
                 raise TranscriptProcessingMalformed
-            owner_id = item.get("source_object_id")
-            order_index = item.get("order_index")
+            owner_id: _JsonValue = item.get("source_object_id")
+            order_index: _JsonValue = item.get("order_index")
             if (
                 not isinstance(owner_id, str)
                 or not 1 <= len(owner_id) <= 500
                 or type(order_index) is not int
                 or not 0 <= order_index <= 1_000_000
                 or owner_id in order_by_owner
+                or type(item.get("page_index")) is not int
                 or item.get("page_index") != page_offset % 10
             ):
                 raise TranscriptProcessingMalformed
@@ -996,6 +1349,7 @@ class TranscriptProcessingRepository:
 
     def _project_equations(
         self,
+        *,
         document_id: str,
         physical_page: int,
         raw_equations: object,
@@ -1003,35 +1357,64 @@ class TranscriptProcessingRepository:
         expected_assemblies: set[str],
         recognition_statuses: dict[str, str],
     ) -> tuple[
-        tuple[TranscriptProcessingEquationResponse, ...],
+        tuple[models.TranscriptProcessingEquationResponse, ...],
         tuple[_EnrichmentImageAsset, ...],
     ]:
+        """Retain proposed primary assemblies in stable reading order.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        physical_page
+            One-based page number independent of printed labels.
+        raw_equations
+            Owner assembly records for the selected page.
+        order_by_owner
+            Candidate IDs mapped to the page reading order.
+        expected_assemblies
+            Primary assembly IDs admitted by the chunk index.
+        recognition_statuses
+            Outcomes keyed by owner assembly ID.
+
+        Returns
+        -------
+        tuple
+            Display proposals and matching private assets in the same
+            order.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
         if (
             type(raw_equations) is not list
             or len(raw_equations) > _MAX_ENRICHMENT_ITEMS_PER_PAGE
         ):
             raise TranscriptProcessingMalformed
-        chunk_number = (physical_page - 1) // 10 + 1
-        local_page = (physical_page - 1) % 10
-        projected: list[tuple[int, str, str, Path, str]] = []
+        chunk_number: int = (physical_page - 1) // 10 + 1
+        local_page: int = (physical_page - 1) % 10
+        projected: list[tuple[int, str, str, pathlib.Path, str]] = []
         seen_assemblies: set[str] = set()
         for raw in raw_equations:
             if type(raw) is not dict:
                 raise TranscriptProcessingMalformed
-            record = raw.get("owner_index_record")
-            relative_raw = raw.get("evidence_path")
+            record: _JsonValue = raw.get("owner_index_record")
+            relative_raw: _JsonValue = raw.get("evidence_path")
             if type(record) is not dict or not isinstance(relative_raw, str):
                 raise TranscriptProcessingMalformed
-            assembly_id = record.get("assembly_id")
-            candidate_ids = record.get("candidate_ids")
-            latex = record.get("latex_proposal")
-            expected_hash = record.get("rendered_region_sha256")
+            assembly_id: _JsonValue = record.get("assembly_id")
+            candidate_ids: _JsonValue = record.get("candidate_ids")
+            latex: _JsonValue = record.get("latex_proposal")
+            expected_hash: _JsonValue = record.get("rendered_region_sha256")
             if (
                 not isinstance(assembly_id, str)
                 or assembly_id not in expected_assemblies
                 or assembly_id in seen_assemblies
                 or recognition_statuses.get(assembly_id) != "proposed"
                 or record.get("tier") != "primary"
+                or type(record.get("page_index")) is not int
                 or record.get("page_index") != local_page
                 or type(candidate_ids) is not list
                 or not candidate_ids
@@ -1039,15 +1422,16 @@ class TranscriptProcessingRepository:
                 or not isinstance(latex, str)
                 or not 1 <= len(latex) <= 2_048
                 or not isinstance(expected_hash, str)
-                or re.fullmatch(r"[0-9a-f]{64}", expected_hash) is None
+                or re.fullmatch(pattern=r"[0-9a-f]{64}", string=expected_hash)
+                is None
             ):
                 raise TranscriptProcessingMalformed
-            orders = [
+            orders: list[int] = [
                 order_by_owner[candidate_id]
                 for candidate_id in candidate_ids
                 if candidate_id in order_by_owner
             ]
-            relative = Path(relative_raw)
+            relative: pathlib.Path = pathlib.Path(relative_raw)
             if (
                 not orders
                 or relative.is_absolute()
@@ -1056,7 +1440,9 @@ class TranscriptProcessingRepository:
                     f"chunks/chunk-{chunk_number:03d}/equation-enrichment/"
                     + relative.name
                 )
-                or re.fullmatch(r"assembly-[0-9]{3}\.png", relative.name)
+                or re.fullmatch(
+                    pattern=r"assembly-[0-9]{3}\.png", string=relative.name
+                )
                 is None
             ):
                 raise TranscriptProcessingMalformed
@@ -1067,10 +1453,10 @@ class TranscriptProcessingRepository:
         if seen_assemblies != expected_assemblies:
             raise TranscriptProcessingMalformed
         projected.sort(key=lambda item: (item[0], item[1]))
-        equations: list[TranscriptProcessingEquationResponse] = []
+        equations: list[models.TranscriptProcessingEquationResponse] = []
         assets: list[_EnrichmentImageAsset] = []
-        base = (
-            f"/transcript-processing/documents/{quote(document_id, safe='')}"
+        base: str = (
+            f"/transcript-processing/documents/{document_id}"
             f"/transcript/pages/{physical_page}/equations"
         )
         for position, (
@@ -1080,15 +1466,15 @@ class TranscriptProcessingRepository:
             relative,
             expected_hash,
         ) in enumerate(projected, 1):
-            equation_id = f"equation-{position:03d}"
+            equation_id: str = f"equation-{position:03d}"
             equations.append(
-                TranscriptProcessingEquationResponse(
+                models.TranscriptProcessingEquationResponse(
                     equation_id=equation_id,
-                    role=TranscriptProcessingEquationRole.PRIMARY,
-                    status=TranscriptProcessingEquationStatus.PROPOSED,
+                    role=models.TranscriptProcessingEquationRole.PRIMARY,
+                    status=models.TranscriptProcessingEquationStatus.PROPOSED,
                     latex=latex,
                     display_mode=(
-                        TranscriptProcessingEquationDisplayMode.DISPLAY
+                        models.TranscriptProcessingEquationDisplayMode.DISPLAY
                     ),
                     order_index=order_index,
                     image_href=f"{base}/{equation_id}/image",
@@ -1104,21 +1490,45 @@ class TranscriptProcessingRepository:
 
     def _project_figures(
         self,
+        *,
         document_id: str,
         physical_page: int,
         raw_figures: object,
         order_by_owner: dict[str, int],
     ) -> tuple[
-        tuple[TranscriptProcessingFigureResponse, ...],
+        tuple[models.TranscriptProcessingFigureResponse, ...],
         tuple[_EnrichmentImageAsset, ...],
     ]:
+        """Order admitted figures and separate captions from other labels.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+        physical_page
+            One-based page number independent of printed labels.
+        raw_figures
+            Owner figure proposals for the selected page.
+        order_by_owner
+            Candidate IDs mapped to the page reading order.
+
+        Returns
+        -------
+        tuple
+            Display figures and matching private assets in the same order.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
         if (
             type(raw_figures) is not list
             or len(raw_figures) > _MAX_ENRICHMENT_ITEMS_PER_PAGE
         ):
             raise TranscriptProcessingMalformed
-        chunk_number = (physical_page - 1) // 10 + 1
-        local_page = (physical_page - 1) % 10
+        chunk_number: int = (physical_page - 1) // 10 + 1
+        local_page: int = (physical_page - 1) % 10
         projected: list[
             tuple[
                 int,
@@ -1126,8 +1536,10 @@ class TranscriptProcessingRepository:
                 str,
                 str | None,
                 str | None,
-                tuple[TranscriptProcessingFigureAssociationResponse, ...],
-                Path,
+                tuple[
+                    models.TranscriptProcessingFigureAssociationResponse, ...
+                ],
+                pathlib.Path,
                 str,
             ]
         ] = []
@@ -1135,10 +1547,10 @@ class TranscriptProcessingRepository:
         for raw in raw_figures:
             if type(raw) is not dict:
                 raise TranscriptProcessingMalformed
-            candidate = raw.get("owner_candidate")
-            rendered = raw.get("owner_rendered_region")
-            relative_raw = raw.get("png_path")
-            associations_raw = raw.get("associations")
+            candidate: _JsonValue = raw.get("owner_candidate")
+            rendered: _JsonValue = raw.get("owner_rendered_region")
+            relative_raw: _JsonValue = raw.get("png_path")
+            associations_raw: _JsonValue = raw.get("associations")
             if (
                 type(candidate) is not dict
                 or type(rendered) is not dict
@@ -1147,45 +1559,53 @@ class TranscriptProcessingRepository:
                 or len(associations_raw) > _MAX_ENRICHMENT_ITEMS_PER_PAGE
             ):
                 raise TranscriptProcessingMalformed
-            candidate_id = candidate.get("candidate_id")
-            status = candidate.get("evidence_status")
-            expected_hash = rendered.get("content_sha256")
-            label = candidate.get("source_label")
+            candidate_id: _JsonValue = candidate.get("candidate_id")
+            status: _JsonValue = candidate.get("evidence_status")
+            expected_hash: _JsonValue = rendered.get("content_sha256")
+            label: _JsonValue = candidate.get("source_label")
             if (
                 not isinstance(candidate_id, str)
                 or candidate_id in seen_candidates
                 or candidate_id not in order_by_owner
+                or type(candidate.get("page_index")) is not int
                 or candidate.get("page_index") != local_page
+                or not isinstance(status, str)
                 or status not in {"proposed", "ambiguous"}
                 or rendered.get("media_type") != "image/png"
                 or not isinstance(expected_hash, str)
-                or re.fullmatch(r"[0-9a-f]{64}", expected_hash) is None
+                or re.fullmatch(pattern=r"[0-9a-f]{64}", string=expected_hash)
+                is None
                 or (label is not None and not isinstance(label, str))
             ):
                 raise TranscriptProcessingMalformed
             associations: list[
-                TranscriptProcessingFigureAssociationResponse
+                models.TranscriptProcessingFigureAssociationResponse
             ] = []
             caption: str | None = None
             for association in associations_raw:
                 if type(association) is not dict:
                     raise TranscriptProcessingMalformed
-                role_raw = association.get("role")
-                text = association.get("text")
+                role_raw: _JsonValue = association.get("role")
+                text: _JsonValue = association.get("text")
                 try:
-                    role = TranscriptProcessingFigureAssociationRole(
-                        str(role_raw).upper()
+                    role: models.TranscriptProcessingFigureAssociationRole = (
+                        models.TranscriptProcessingFigureAssociationRole(
+                            str(role_raw).upper()
+                        )
                     )
                 except ValueError as error:
                     raise TranscriptProcessingMalformed from error
                 if not isinstance(text, str) or not 1 <= len(text) <= 65_536:
                     raise TranscriptProcessingMalformed
-                if role is TranscriptProcessingFigureAssociationRole.CAPTION:
+                if (
+                    role
+                    is models.TranscriptProcessingFigureAssociationRole.CAPTION
+                ):
                     if caption is not None:
                         raise TranscriptProcessingMalformed
                     caption = text
                 associations.append(
-                    TranscriptProcessingFigureAssociationResponse(
+                    models.TranscriptProcessingFigureAssociationResponse(
                         role=role,
                         text=text,
                     )
@@ -1196,7 +1616,7 @@ class TranscriptProcessingRepository:
                 else "detected_unreviewed_without_caption"
             ):
                 raise TranscriptProcessingMalformed
-            relative = Path(relative_raw)
+            relative: pathlib.Path = pathlib.Path(relative_raw)
             if (
                 relative.is_absolute()
                 or relative.as_posix()
@@ -1205,7 +1625,9 @@ class TranscriptProcessingRepository:
                     + relative.parent.name
                     + "/candidate.png"
                 )
-                or re.fullmatch(r"figure-[0-9]{3}", relative.parent.name)
+                or re.fullmatch(
+                    pattern=r"figure-[0-9]{3}", string=relative.parent.name
+                )
                 is None
             ):
                 raise TranscriptProcessingMalformed
@@ -1223,10 +1645,10 @@ class TranscriptProcessingRepository:
                 )
             )
         projected.sort(key=lambda item: (item[0], item[1]))
-        figures: list[TranscriptProcessingFigureResponse] = []
+        figures: list[models.TranscriptProcessingFigureResponse] = []
         assets: list[_EnrichmentImageAsset] = []
-        base = (
-            f"/transcript-processing/documents/{quote(document_id, safe='')}"
+        base: str = (
+            f"/transcript-processing/documents/{document_id}"
             f"/transcript/pages/{physical_page}/figures"
         )
         for position, (
@@ -1239,11 +1661,13 @@ class TranscriptProcessingRepository:
             relative,
             expected_hash,
         ) in enumerate(projected, 1):
-            figure_id = f"figure-{position:03d}"
+            figure_id: str = f"figure-{position:03d}"
             figures.append(
-                TranscriptProcessingFigureResponse(
+                models.TranscriptProcessingFigureResponse(
                     figure_id=figure_id,
-                    status=TranscriptProcessingFigureStatus(status.upper()),
+                    status=models.TranscriptProcessingFigureStatus(
+                        status.upper()
+                    ),
                     label=label,
                     caption=caption,
                     associations=projected_associations,
@@ -1261,28 +1685,46 @@ class TranscriptProcessingRepository:
 
     def _multimodal_document_root(
         self,
+        *,
         row: sqlite3.Row,
-    ) -> Path | None:
-        configured = self._configuration.multimodal_root
+    ) -> pathlib.Path | None:
+        """Resolve an optional enrichment directory by selected source stem.
+
+        Parameters
+        ----------
+        row
+            Selected owner row from the current queue snapshot.
+
+        Returns
+        -------
+        Path | None
+            Checked directory or None when there is no enrichment source.
+        """
+        configured: pathlib.Path | None = self._configuration.multimodal_root
         if configured is None:
             return None
         try:
-            root = configured.resolve(strict=True)
+            root: pathlib.Path = configured.resolve(strict=True)
         except OSError as error:
             raise TranscriptProcessingUnavailable from error
         if not root.is_dir():
             raise TranscriptProcessingUnavailable
-        source_name = PurePosixPath(str(row["source_relative_path"])).name
-        directory_name = PurePosixPath(source_name).stem
-        if _MULTIMODAL_DOCUMENT_DIRECTORY.fullmatch(directory_name) is None:
+        source_name: str = pathlib.PurePosixPath(
+            str(row["source_relative_path"])
+        ).name
+        directory_name: str = pathlib.PurePosixPath(source_name).stem
+        if (
+            _MULTIMODAL_DOCUMENT_DIRECTORY.fullmatch(string=directory_name)
+            is None
+        ):
             raise TranscriptProcessingMalformed
-        candidate = root / directory_name
+        candidate: pathlib.Path = root / directory_name
         try:
             if candidate.is_symlink():
                 raise TranscriptProcessingUnavailable
             if not candidate.exists():
                 return None
-            resolved = candidate.resolve(strict=True)
+            resolved: pathlib.Path = candidate.resolve(strict=True)
             resolved.relative_to(root)
         except ValueError as error:
             raise TranscriptProcessingUnavailable from error
@@ -1294,87 +1736,230 @@ class TranscriptProcessingRepository:
 
     def _empty_enrichment_projection(
         self,
-        availability: TranscriptProcessingEnrichmentAvailability,
+        *,
+        availability: models.TranscriptProcessingEnrichmentAvailability,
         page_count: int,
     ) -> _EnrichmentProjection:
-        response = TranscriptProcessingPageEnrichmentResponse(
-            availability=availability,
-            equation_counts=None,
-            equations=(),
-            figure_count=None,
-            figures=(),
+        """Preserve page alignment when enrichment is not yet available.
+
+        Parameters
+        ----------
+        availability
+            Non-final availability state shared by all pages.
+        page_count
+            Number of physical pages in the baseline document.
+
+        Returns
+        -------
+        _EnrichmentProjection
+            Empty page projections preserving physical page order.
+        """
+        response: models.TranscriptProcessingPageEnrichmentResponse = (
+            models.TranscriptProcessingPageEnrichmentResponse(
+                availability=availability,
+                equation_counts=None,
+                equations=(),
+                figure_count=None,
+                figures=(),
+            )
         )
-        page = _EnrichmentPageProjection(
+        page: _EnrichmentPageProjection = _EnrichmentPageProjection(
             response=response,
             equation_assets=(),
             figure_assets=(),
         )
         return _EnrichmentProjection(pages=(page,) * page_count)
 
+    # json.loads calls object_pairs_hook with one positional argument.
     def _unique_fields(
-        self, pairs: list[tuple[str, object]]
+        self, pairs: list[tuple[str, object]], /
     ) -> dict[str, object]:
-        """Reject ambiguous members at every level of an owner artifact."""
+        """Reject ambiguous members at every level of an owner artifact.
+
+        Parameters
+        ----------
+        pairs
+            JSON member pairs in input order, including duplicates.
+
+        Returns
+        -------
+        dict[str, object]
+            Members without ambiguous duplicate keys.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
+        if len(pairs) > _MAX_JSON_MEMBERS:
+            raise TranscriptProcessingMalformed
         fields: dict[str, object] = dict(pairs)
         if len(fields) != len(pairs):
             raise TranscriptProcessingMalformed
         return fields
 
-    def _json_object(self, path: Path) -> dict[str, Any]:
-        """Decode an already size-bounded owner file without last-key wins."""
+    def _check_json_bounds(self, *, value: _JsonValue, depth: int) -> None:
+        """Bound every branch before constructing a display object.
+
+        Parameters
+        ----------
+        value
+            Decoded JSON node, including metadata not copied into HTTP.
+        depth
+            Nesting below the top-level object, starting at zero.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            An owner record exceeds the projection budget or contains a
+            nonfinite number, including an overflowing JSON exponent.
+        """
+        if depth > _MAX_JSON_DEPTH:
+            raise TranscriptProcessingMalformed
+        if isinstance(value, str):
+            if len(value) > _MAX_JSON_TEXT:
+                raise TranscriptProcessingMalformed
+        elif isinstance(value, float):
+            if not math.isfinite(value):
+                raise TranscriptProcessingMalformed
+        elif isinstance(value, list):
+            if len(value) > _MAX_JSON_MEMBERS:
+                raise TranscriptProcessingMalformed
+            for item in value:
+                self._check_json_bounds(value=item, depth=depth + 1)
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                if len(key) > _MAX_JSON_TEXT:
+                    raise TranscriptProcessingMalformed
+                self._check_json_bounds(value=item, depth=depth + 1)
+
+    def _json_object(self, *, path: pathlib.Path) -> dict[str, Any]:
+        """Decode an already size-bounded owner file without last-key wins.
+
+        Parameters
+        ----------
+        path
+            Previously checked, byte-bounded owner file.
+
+        Returns
+        -------
+        dict[str, Any]
+            Decoded mapping for subsequent owner-specific validation.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
         try:
-            payload: object = json.loads(
-                path.read_text(encoding="utf-8"),
+            # Do not allow a file growing between the size check and read to
+            # expand the parser's allocation without bound.
+            size: int = path.stat().st_size
+            if not 0 < size <= _MAX_TRANSCRIPT_BYTES:
+                raise TranscriptProcessingMalformed
+            with path.open(mode="rb") as stream:
+                raw: bytes = stream.read(size + 1)
+            if len(raw) != size:
+                raise TranscriptProcessingMalformed
+            payload: _JsonValue = json.loads(
+                s=raw.decode(encoding="utf-8"),
                 object_pairs_hook=self._unique_fields,
             )
         except (OSError, ValueError, RecursionError) as error:
             raise TranscriptProcessingMalformed from error
         if type(payload) is not dict:
             raise TranscriptProcessingMalformed
-        return cast(dict[str, Any], payload)
+        self._check_json_bounds(value=payload, depth=0)
+        return payload
 
     def _optional_regular_file(
         self,
-        root: Path,
-        relative: Path,
         *,
+        root: pathlib.Path,
+        relative: pathlib.Path,
         maximum_bytes: int,
-    ) -> Path | None:
+    ) -> pathlib.Path | None:
+        """Distinguish an absent optional artifact from an invalid file.
+
+        Parameters
+        ----------
+        root
+            Resolved directory authorized by the application.
+        relative
+            Owner-relative path below the selected root.
+        maximum_bytes
+            Inclusive upper bound on the regular file size in bytes.
+
+        Returns
+        -------
+        Path | None
+            Checked path, or None if the artifact has not been produced.
+
+        Raises
+        ------
+        TranscriptProcessingUnavailable
+            The configured input cannot be read safely.
+        """
         if relative.is_absolute() or ".." in relative.parts:
             raise TranscriptProcessingMalformed
-        candidate = root / relative
+        candidate: pathlib.Path = root / relative
         if candidate.is_symlink():
             raise TranscriptProcessingUnavailable
         if not candidate.exists():
             return None
         return self._regular_file(
-            root,
-            relative,
+            root=root,
+            relative=relative,
             maximum_bytes=maximum_bytes,
         )
 
     def _native_page(
         self,
+        *,
         source_sha256: str,
         physical_page: int,
         status_row: sqlite3.Row,
     ) -> dict[str, Any]:
+        """Verify the selected native text against the queued evidence.
+
+        Parameters
+        ----------
+        source_sha256
+            Internal source key selected by the queue, not a URL
+            parameter.
+        physical_page
+            One-based page number independent of printed labels.
+        status_row
+            Queue evidence including the expected native text digest.
+
+        Returns
+        -------
+        dict[str, Any]
+            Native page with verified identity, text digest and byte
+            count.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
         corpus_root, _ = self._roots()
-        transcript_path = self._regular_file(
-            corpus_root,
-            Path(source_sha256) / "transcript.json",
+        transcript_path: pathlib.Path = self._regular_file(
+            root=corpus_root,
+            relative=pathlib.Path(source_sha256) / "transcript.json",
             maximum_bytes=_MAX_TRANSCRIPT_BYTES,
         )
-        payload: dict[str, Any] = self._json_object(transcript_path)
+        payload: dict[str, Any] = self._json_object(path=transcript_path)
         if (
             payload.get("source_sha256") != source_sha256
             or type(payload.get("pages")) is not list
             or len(payload["pages"]) < physical_page
         ):
             raise TranscriptProcessingMalformed
-        page = payload["pages"][physical_page - 1]
+        page: dict[str, Any] = payload["pages"][physical_page - 1]
         if (
             type(page) is not dict
+            or type(page.get("physical_page_number")) is not int
             or page.get("physical_page_number") != physical_page
             or page.get("page_id") != status_row["page_id"]
             or not isinstance(page.get("text"), str)
@@ -1392,10 +1977,33 @@ class TranscriptProcessingRepository:
 
     def _composed_text(
         self,
+        *,
         source_sha256: str,
         physical_page: int,
         row: sqlite3.Row,
     ) -> str | None:
+        """Check the page output against the recorded resolution result.
+
+        Parameters
+        ----------
+        source_sha256
+            Internal source key selected by the queue, not a URL
+            parameter.
+        physical_page
+            One-based page number independent of printed labels.
+        row
+            Selected owner row from the current queue snapshot.
+
+        Returns
+        -------
+        str | None
+            Verified resolved text, or None for an unresolved page.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
         if row["status"] != "succeeded":
             if any(
                 row[key] is not None
@@ -1408,7 +2016,7 @@ class TranscriptProcessingRepository:
                 raise TranscriptProcessingMalformed
             return None
         _, resolution_root = self._roots()
-        output_directory = Path(
+        output_directory: pathlib.Path = pathlib.Path(
             "objects",
             source_sha256[:2],
             source_sha256,
@@ -1417,16 +2025,17 @@ class TranscriptProcessingRepository:
         )
         if row["output_relative_path"] != output_directory.as_posix():
             raise TranscriptProcessingMalformed
-        composed_path = self._regular_file(
-            resolution_root,
-            output_directory / "composed.json",
+        composed_path: pathlib.Path = self._regular_file(
+            root=resolution_root,
+            relative=output_directory / "composed.json",
             maximum_bytes=_MAX_COMPOSED_PAGE_BYTES,
         )
-        payload: dict[str, Any] = self._json_object(composed_path)
+        payload: dict[str, Any] = self._json_object(path=composed_path)
         text: object = payload.get("composed_text")
         if (
             not isinstance(text, str)
             or payload.get("source_sha256") != source_sha256
+            or type(payload.get("page_index")) is not int
             or payload.get("page_index") != physical_page - 1
             or payload.get("page_id") != row["page_id"]
             or payload.get("chosen_source") != row["chosen_source"]
@@ -1436,8 +2045,20 @@ class TranscriptProcessingRepository:
             raise TranscriptProcessingMalformed
         return text
 
-    def _validate_page_states(self, connection: sqlite3.Connection) -> None:
-        rows = connection.execute(
+    def _validate_page_states(self, *, connection: sqlite3.Connection) -> None:
+        """Reject inconsistent page state before reporting aggregate counts.
+
+        Parameters
+        ----------
+        connection
+            Active read transaction for this snapshot.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
+        rows: list[sqlite3.Row] = connection.execute(
             """
             SELECT p.status, p.chosen_source, p.composed_text_sha256,
                    p.output_relative_path, p.error_code
@@ -1448,11 +2069,23 @@ class TranscriptProcessingRepository:
         if len(rows) > 1_000_000:
             raise TranscriptProcessingMalformed
         for row in rows:
-            self._validate_one_page_state(row)
+            self._validate_one_page_state(row=row)
 
-    def _validate_one_page_state(self, row: sqlite3.Row) -> None:
-        page_status = row["status"]
-        chosen_source = row["chosen_source"]
+    def _validate_one_page_state(self, *, row: sqlite3.Row) -> None:
+        """Require source, output and failure fields appropriate to the state.
+
+        Parameters
+        ----------
+        row
+            Selected owner row from the current queue snapshot.
+
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
+        page_status: str = row["status"]
+        chosen_source: str | None = row["chosen_source"]
         if page_status not in _ALLOWED_PAGE_STATUSES:
             raise TranscriptProcessingMalformed
         if chosen_source is not None and chosen_source not in (
@@ -1474,12 +2107,24 @@ class TranscriptProcessingRepository:
             raise TranscriptProcessingMalformed
 
     def _run_lock_is_held(self) -> bool:
+        """Probe the existing worker lock without creating a lock file.
+
+        Returns
+        -------
+        bool
+            Whether another worker holds the exclusive run lock.
+
+        Raises
+        ------
+        TranscriptProcessingUnavailable
+            The configured input cannot be read safely.
+        """
         _, resolution_root = self._roots()
-        lock_path = resolution_root / "run.lock"
+        lock_path: pathlib.Path = resolution_root / "run.lock"
         if lock_path.is_symlink():
             raise TranscriptProcessingUnavailable
         try:
-            with lock_path.open("rb") as stream:
+            with lock_path.open(mode="rb") as stream:
                 try:
                     fcntl.flock(stream, fcntl.LOCK_SH | fcntl.LOCK_NB)
                 except BlockingIOError:
@@ -1491,38 +2136,63 @@ class TranscriptProcessingRepository:
         except OSError as error:
             raise TranscriptProcessingUnavailable from error
 
-    @contextmanager
+    @contextlib.contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
+        """Open a query-only transaction and close it on every exit path.
+
+        Yields
+        ------
+        sqlite3.Connection
+            Read-only status connection valid inside the context only.
+
+        Raises
+        ------
+        TranscriptProcessingUnavailable
+            The configured input cannot be read safely.
+        """
         _, resolution_root = self._roots()
-        database = self._regular_file(
-            resolution_root,
-            Path("status.sqlite3"),
+        database: pathlib.Path = self._regular_file(
+            root=resolution_root,
+            relative=pathlib.Path("status.sqlite3"),
             maximum_bytes=_MAX_DATABASE_BYTES,
         )
         try:
-            connection = sqlite3.connect(
-                f"{database.as_uri()}?mode=ro",
+            connection: sqlite3.Connection = sqlite3.connect(
+                database=f"{database.as_uri()}?mode=ro",
                 uri=True,
                 timeout=2,
             )
-            connection.row_factory = sqlite3.Row
-            connection.execute("PRAGMA query_only = ON")
-            connection.execute("BEGIN")
         except sqlite3.Error as error:
             raise TranscriptProcessingUnavailable from error
-        try:
+        with contextlib.closing(connection):
+            try:
+                connection.row_factory = sqlite3.Row
+                connection.execute("PRAGMA query_only = ON")
+                connection.execute("BEGIN")
+            except sqlite3.Error as error:
+                raise TranscriptProcessingUnavailable from error
             yield connection
-        finally:
-            connection.close()
 
-    def _roots(self) -> tuple[Path, Path]:
-        corpus = self._configuration.corpus_root
-        resolution = self._configuration.resolution_root
+    def _roots(self) -> tuple[pathlib.Path, pathlib.Path]:
+        """Resolve only the two explicitly selected required directories.
+
+        Returns
+        -------
+        tuple[Path, Path]
+            Corpus directory followed by the resolution directory.
+
+        Raises
+        ------
+        TranscriptProcessingUnavailable
+            The configured input cannot be read safely.
+        """
+        corpus: pathlib.Path | None = self._configuration.corpus_root
+        resolution: pathlib.Path | None = self._configuration.resolution_root
         if corpus is None or resolution is None:
             raise TranscriptProcessingUnavailable
         try:
-            corpus_root = corpus.resolve(strict=True)
-            resolution_root = resolution.resolve(strict=True)
+            corpus_root: pathlib.Path = corpus.resolve(strict=True)
+            resolution_root: pathlib.Path = resolution.resolve(strict=True)
         except OSError as error:
             raise TranscriptProcessingUnavailable from error
         if not corpus_root.is_dir() or not resolution_root.is_dir():
@@ -1531,23 +2201,44 @@ class TranscriptProcessingRepository:
 
     def _regular_file(
         self,
-        root: Path,
-        relative: Path,
         *,
+        root: pathlib.Path,
+        relative: pathlib.Path,
         maximum_bytes: int,
-    ) -> Path:
+    ) -> pathlib.Path:
+        """Check containment, file kind and size before opening an artifact.
+
+        Parameters
+        ----------
+        root
+            Resolved directory authorized by the application.
+        relative
+            Owner-relative path below the selected root.
+        maximum_bytes
+            Inclusive upper bound on the regular file size in bytes.
+
+        Returns
+        -------
+        Path
+            Regular file beneath the root with no symlink traversal.
+
+        Raises
+        ------
+        TranscriptProcessingUnavailable
+            The configured input cannot be read safely.
+        """
         if relative.is_absolute() or ".." in relative.parts:
             raise TranscriptProcessingMalformed
-        candidate = root / relative
-        current = root
+        candidate: pathlib.Path = root / relative
+        current: pathlib.Path = root
         try:
             for part in relative.parts:
                 current = current / part
                 if current.is_symlink():
                     raise TranscriptProcessingUnavailable
-            resolved = candidate.resolve(strict=True)
+            resolved: pathlib.Path = candidate.resolve(strict=True)
             resolved.relative_to(root)
-            stat = resolved.stat()
+            stat: os.stat_result = resolved.stat()
         except (FileNotFoundError, ValueError) as error:
             raise TranscriptProcessingUnavailable from error
         except OSError as error:
@@ -1556,61 +2247,148 @@ class TranscriptProcessingRepository:
             raise TranscriptProcessingUnavailable
         return resolved
 
+    def _document_status(
+        self,
+        *,
+        complete: int,
+        running: int,
+        failed: int,
+        pending: int,
+    ) -> models.TranscriptProcessingDocumentStatus:
+        """Classify a document from the partition of deficient pages.
 
-def _document_status(
-    *,
-    complete: int,
-    running: int,
-    failed: int,
-    pending: int,
-) -> TranscriptProcessingDocumentStatus:
-    if not running and not failed and not pending:
-        return TranscriptProcessingDocumentStatus.COMPLETE
-    if failed and not running and not pending:
-        return TranscriptProcessingDocumentStatus.FAILED
-    if running or complete or failed:
-        return TranscriptProcessingDocumentStatus.RUNNING
-    return TranscriptProcessingDocumentStatus.PENDING
+        Parameters
+        ----------
+        complete
+            Number of successfully resolved pages.
+        running
+            Number of pages with work in progress.
+        failed
+            Number of failed pages.
+        pending
+            Number of pages awaiting resolution.
 
+        Returns
+        -------
+        TranscriptProcessingDocumentStatus
+            Completion, failure, pending or running state.
+        """
+        if not running and not failed and not pending:
+            return models.TranscriptProcessingDocumentStatus.COMPLETE
+        if failed and not running and not pending:
+            return models.TranscriptProcessingDocumentStatus.FAILED
+        if running or complete or failed:
+            return models.TranscriptProcessingDocumentStatus.RUNNING
+        return models.TranscriptProcessingDocumentStatus.PENDING
 
-def _page_status(value: str) -> TranscriptProcessingDocumentStatus:
-    return {
-        "pending": TranscriptProcessingDocumentStatus.PENDING,
-        "running": TranscriptProcessingDocumentStatus.RUNNING,
-        "succeeded": TranscriptProcessingDocumentStatus.COMPLETE,
-        "failed": TranscriptProcessingDocumentStatus.FAILED,
-    }[value]
+    def _page_status(
+        self, *, value: str
+    ) -> models.TranscriptProcessingDocumentStatus:
+        """Translate a validated queue state to its display label.
 
+        Parameters
+        ----------
+        value
+            Validated status label stored by the processing owner.
 
-def _document_id(queue_position: int) -> str:
-    if not 1 <= queue_position <= 10_000:
-        raise TranscriptProcessingMalformed
-    return f"doc-{queue_position:02d}"
+        Returns
+        -------
+        TranscriptProcessingDocumentStatus
+            Corresponding display state for this page.
+        """
+        return {
+            "pending": models.TranscriptProcessingDocumentStatus.PENDING,
+            "running": models.TranscriptProcessingDocumentStatus.RUNNING,
+            "succeeded": models.TranscriptProcessingDocumentStatus.COMPLETE,
+            "failed": models.TranscriptProcessingDocumentStatus.FAILED,
+        }[value]
 
+    def _document_id(self, *, queue_position: int) -> str:
+        """Encode a one-based run position without exposing a content hash.
 
-def _queue_position(document_id: str) -> int:
-    if not document_id.startswith("doc-"):
-        raise TranscriptProcessingNotFound
-    try:
-        queue_position = int(document_id.removeprefix("doc-"))
-    except ValueError as error:
-        raise TranscriptProcessingNotFound from error
-    if (
-        not 1 <= queue_position <= 10_000
-        or _document_id(queue_position) != document_id
-    ):
-        raise TranscriptProcessingNotFound
-    return queue_position
+        Parameters
+        ----------
+        queue_position
+            One-based position in the selected queue.
 
+        Returns
+        -------
+        str
+            Short canonical ID scoped to the selected run.
 
-def _run_id(started_unix_seconds: int) -> OpaqueId:
-    started = datetime.fromtimestamp(started_unix_seconds, UTC)
-    return OpaqueId(started.strftime("run-%Y%m%dT%H%M%SZ"))
+        Raises
+        ------
+        TranscriptProcessingMalformed
+            The selected records disagree or exceed an admitted bound.
+        """
+        if not 1 <= queue_position <= 10_000:
+            raise TranscriptProcessingMalformed
+        return f"doc-{queue_position:02d}"
 
+    def _queue_position(self, *, document_id: str) -> int:
+        """Reject aliases so only canonical run IDs can select documents.
 
-def _utc_timestamp(unix_seconds: int) -> str:
-    return (
-        datetime.fromtimestamp(unix_seconds, UTC)
-        .isoformat()
-        .replace("+00:00", "Z")
-    )
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+
+        Returns
+        -------
+        int
+            Validated queue position, never a path or content digest.
+
+        Raises
+        ------
+        TranscriptProcessingNotFound
+            The ID is not a canonical queue position.
+        """
+        if not document_id.startswith("doc-"):
+            raise TranscriptProcessingNotFound
+        try:
+            queue_position: int = int(document_id.removeprefix("doc-"))
+        except ValueError as error:
+            raise TranscriptProcessingNotFound from error
+        if (
+            not 1 <= queue_position <= 10_000
+            or self._document_id(queue_position=queue_position) != document_id
+        ):
+            raise TranscriptProcessingNotFound
+        return queue_position
+
+    def _run_id(self, *, started_unix_seconds: int) -> boundary.OpaqueId:
+        """Derive a display identity at UTC second precision.
+
+        Parameters
+        ----------
+        started_unix_seconds
+            Start time in seconds since the Unix epoch.
+
+        Returns
+        -------
+        OpaqueId
+            Opaque display identity scoped to this run.
+        """
+        started: dt.datetime = dt.datetime.fromtimestamp(
+            timestamp=started_unix_seconds, tz=dt.UTC
+        )
+        return boundary.OpaqueId(value=started.strftime("run-%Y%m%dT%H%M%SZ"))
+
+    def _utc_timestamp(self, *, unix_seconds: int) -> str:
+        """Render a queue timestamp in UTC with a trailing Z.
+
+        Parameters
+        ----------
+        unix_seconds
+            Time in seconds since the Unix epoch.
+
+        Returns
+        -------
+        str
+            UTC timestamp at one-second precision.
+        """
+        return (
+            dt.datetime.fromtimestamp(timestamp=unix_seconds, tz=dt.UTC)
+            .isoformat()
+            .replace("+00:00", "Z")
+        )
