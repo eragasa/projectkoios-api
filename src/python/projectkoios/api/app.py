@@ -12,6 +12,7 @@ from projectkoios.api.citation_review import CitationReviewRepository
 from projectkoios.api.config import (
     DeploymentProfile,
     ProjectKoiosAppConfiguration,
+    ReferencePageResolutionConfiguration,
 )
 from projectkoios.api.course_reference_authority import (
     CourseReferenceAuthorityHttpActionsCreateActionizer,
@@ -31,6 +32,12 @@ from projectkoios.api.project_reference_intake import (
 )
 from projectkoios.api.projects import PublicProjectRepository
 from projectkoios.api.publications import PublicationRepository
+from projectkoios.api.reference_library import (
+    ReferenceCatalogProvider,
+    ReferenceCatalogScope,
+    ReferenceSearchProvider,
+    UnavailableReferenceLibraryProvider,
+)
 from projectkoios.api.routers.citation_documents import (
     create_citation_documents_router,
 )
@@ -61,6 +68,10 @@ from projectkoios.api.routers.project_reference_intake import (
 )
 from projectkoios.api.routers.projects import create_projects_router
 from projectkoios.api.routers.publications import create_publications_router
+from projectkoios.api.routers.reference_library import (
+    create_reference_catalog_router,
+    create_reference_search_router,
+)
 from projectkoios.api.routers.search import create_search_router
 from projectkoios.api.routers.transcript_review import (
     create_transcript_review_router,
@@ -94,6 +105,9 @@ class ProjectKoiosApp:
             CourseReferenceAuthorityHttpActionsCreateResult | None
         ) = None,
         consumer_reference_resolver: ConsumerReferenceResolver | None = None,
+        *,
+        reference_catalog: ReferenceCatalogProvider | None = None,
+        reference_search: ReferenceSearchProvider | None = None,
     ) -> None:
         self.configuration = configuration or ProjectKoiosAppConfiguration()
         self.courses = PublicCourseRepository(
@@ -146,7 +160,21 @@ class ProjectKoiosApp:
         self.app.include_router(create_projects_router(self.projects))
         self.app.include_router(create_publications_router(self.publications))
 
-        if self.configuration.deployment_profile is DeploymentProfile.CONTROL:
+        if reference_catalog is None:
+            reference_catalog = UnavailableReferenceLibraryProvider()
+        self.app.include_router(
+            create_reference_catalog_router(
+                provider=reference_catalog,
+                scope=(
+                    ReferenceCatalogScope.CONTROL
+                    if control_profile
+                    else ReferenceCatalogScope.PUBLIC
+                ),
+            )
+        )
+
+        if control_profile:
+            self._register_reference_control_routes(search=reference_search)
             authority_actions = course_reference_authority
             authority_configuration = (
                 self.configuration.course_reference_authority
@@ -234,6 +262,36 @@ class ProjectKoiosApp:
                 authority_actions,
                 reference_resolver,
             )
+
+    def _register_reference_control_routes(
+        self, *, search: ReferenceSearchProvider | None
+    ) -> None:
+        """Keep page search and processing resources out of public builds.
+
+        Parameters
+        ----------
+        search
+            Owner-backed page search, not the general search service. The
+            pinned Search package has no compatible page-index constructor.
+        """
+        from projectkoios.api.routers.transcript_processing import (
+            create_transcript_processing_router,
+        )
+        from projectkoios.api.transcript_processing import (
+            TranscriptProcessingRepository,
+        )
+
+        if search is None:
+            search = UnavailableReferenceLibraryProvider()
+        self.app.include_router(create_reference_search_router(provider=search))
+        self.app.include_router(
+            create_transcript_processing_router(
+                repository=TranscriptProcessingRepository(
+                    configuration=self.configuration.reference_page_resolution
+                    or ReferencePageResolutionConfiguration()
+                )
+            )
+        )
 
     def _register_control_routes(
         self,
@@ -355,6 +413,9 @@ class ProjectKoiosApp:
             CourseReferenceAuthorityHttpActionsCreateResult | None
         ) = None,
         consumer_reference_resolver: ConsumerReferenceResolver | None = None,
+        *,
+        reference_catalog: ReferenceCatalogProvider | None = None,
+        reference_search: ReferenceSearchProvider | None = None,
     ) -> FastAPI:
         projectkoios_app = cls(
             configuration=configuration,
@@ -367,5 +428,7 @@ class ProjectKoiosApp:
             project_reference_intake=project_reference_intake,
             course_reference_authority=course_reference_authority,
             consumer_reference_resolver=consumer_reference_resolver,
+            reference_catalog=reference_catalog,
+            reference_search=reference_search,
         )
         return projectkoios_app.app

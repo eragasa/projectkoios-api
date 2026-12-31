@@ -27,6 +27,9 @@ _EXPECTED_PATHS = {
     "/api/courses",
     "/api/projects",
     "/api/publications",
+    "/api/references",
+    "/api/references/{document_id}",
+    "/reference-search",
     "/api/control/reference-resolutions",
     "/search",
     "/project-reference-intake/ksdft2effmass/missing-pdfs",
@@ -59,6 +62,25 @@ _EXPECTED_PATHS = {
     "/transcript-reviews/{document_id}/assets/{asset_id}",
     "/transcripts",
     "/transcripts/{document_id}",
+    "/transcript-processing/runs/active",
+    "/transcript-processing/documents/{document_id}/source",
+    "/transcript-processing/documents/{document_id}/transcript",
+    (
+        "/transcript-processing/documents/{document_id}/pages/"
+        "{physical_page}/evidence"
+    ),
+    (
+        "/transcript-processing/documents/{document_id}/transcript/pages/"
+        "{physical_page}"
+    ),
+    (
+        "/transcript-processing/documents/{document_id}/transcript/pages/"
+        "{physical_page}/equations/{equation_id}/image"
+    ),
+    (
+        "/transcript-processing/documents/{document_id}/transcript/pages/"
+        "{physical_page}/figures/{figure_id}/image"
+    ),
 }
 
 
@@ -722,18 +744,15 @@ def test__public_openapi__keeps_control_contracts_absent() -> None:
     )
     paths = set(app.openapi()["paths"])
 
-    assert {"/api/courses", "/api/projects", "/api/publications"} <= paths
-    assert (
-        not {
-            "/api/control/reference-resolutions",
-            "/equation-reviews",
-            "/github/tasks",
-            "/organizer/status",
-            "/transcript-reviews",
-            "/transcripts",
-        }
-        & paths
-    )
+    assert paths == {
+        "/",
+        "/health",
+        "/api/courses",
+        "/api/projects",
+        "/api/publications",
+        "/api/references",
+        "/api/references/{document_id}",
+    }
 
 
 class TestOwnerDependencyGraph:

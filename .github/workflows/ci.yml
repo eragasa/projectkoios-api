@@ -243,6 +243,8 @@ jobs:
               "/api/courses",
               "/api/projects",
               "/api/publications",
+              "/api/references",
+              "/api/references/{document_id}",
           }
           files = {
               str(file)

@@ -10,6 +10,7 @@ from projectkoios.api.app import ProjectKoiosApp
 from projectkoios.api.config import (
     DeploymentProfile,
     ProjectKoiosAppConfiguration,
+    ReferencePageResolutionConfiguration,
     TranscriptConfiguration,
 )
 
@@ -26,6 +27,9 @@ def combined_openapi_schema() -> dict[str, Any]:
             debug=False,
             deployment_profile=DeploymentProfile.CONTROL,
             transcripts=TranscriptConfiguration(document_root=None),
+            reference_page_resolution=ReferencePageResolutionConfiguration(
+                corpus_root=None, resolution_root=None, multimodal_root=None
+            ),
         )
     )
     return app.openapi()

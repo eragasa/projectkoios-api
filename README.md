@@ -9,8 +9,8 @@ Repository routing is documented in `projectkoios-bootstrap/maps/repositories.md
 The API has two explicit profiles selected with `KOIOS_DEPLOYMENT_PROFILE`:
 
 - `public` is the fail-closed default. It exposes core health and the public
-  course, project, and publication catalogs, but does not construct or register
-  search or control-review services.
+  course, project, publication and reference catalogs, but does not construct
+  or register search, processing or control-review services.
 - `control` exposes the public endpoints plus private operational endpoints. It is
   intended for one operator on loopback or a separately protected private network.
 
@@ -36,6 +36,38 @@ This service is isolated from the legacy API dependency environment. It does not
 Applications, Ingestion, Search, Simulations, or old References consumers, and it never
 reconstructs semantic content from transcript page text. The route remains control-only;
 public routing, publication, release, and deployment require separate authorization.
+
+## Reference catalog, page search and transcript processing
+
+`GET /api/references` and `GET /api/references/{document_id}` are registered
+in both profiles. The application chooses the audience; a request cannot
+select CONTROL. The public API requires explicit `eligible` publication status
+for every returned record and never projects an index reason, page coverage
+or private resource links from the provider. With no provider it returns an
+empty collection and `404` for detail. `PublicReferenceCatalog(reader=...)`
+adapts the pinned References `ReferenceDocumentReader` for injection through
+`ProjectKoiosApp.create_app(reference_catalog=...)`. That reader currently
+admits **no** public documents. No registry or store is discovered on disk.
+
+CONTROL requires an explicit `reference_catalog` provider with owner-verified
+coverage and an explicit `reference_search` provider for `GET /reference-search`.
+Queries are bounded to 256 characters, 16 terms, 50 hits and offset 1000.
+Providers must bind links to the matching document ID and filename, not just
+the run position. Missing providers return `503`, not a fabricated empty index.
+The pinned Search package does not supply the prototype `PageSearchIndex` API;
+no legacy index path, generic search fallback or database adapter is enabled.
+The combined OpenAPI document describes HTTP contracts, not backend readiness.
+
+Only CONTROL constructs the read-only `/transcript-processing` routes. Set
+`KOIOS_REFERENCE_CORPUS_ROOT` and `KOIOS_REFERENCE_PAGE_RESOLUTION_ROOT` for
+one selected corpus and queue. Missing required inputs return `503`. Read
+`/runs/active` for short run-scoped document IDs. Under `/documents/{document_id}`,
+`/source` serves the selected PDF, `/pages/{physical_page}/evidence` reads
+queued page evidence, and `/transcript` and `/transcript/pages/{physical_page}`
+read completed pages. `KOIOS_REFERENCE_MULTIMODAL_ROOT` optionally enables
+page-scoped `/equations/{equation_id}/image` and `/figures/{figure_id}/image`
+under the transcript page. Images require matching owner digests. These
+routes neither start processing nor authorize publication.
 
 ## Public course catalog
 
