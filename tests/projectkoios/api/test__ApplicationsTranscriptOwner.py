@@ -25,7 +25,7 @@ from projectkoios.applications.pdf_corpus_ingestion import (
     DocumentTranscriptStatus,
     DocumentTranscriptUnavailableError,
 )
-from projectkoios.references import AuthorizedRoot
+from projectkoios.references.filesystem.root.capability import AuthorizedRoot
 from pytest import MonkeyPatch
 
 

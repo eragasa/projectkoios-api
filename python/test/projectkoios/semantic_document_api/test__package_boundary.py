@@ -1,30 +1,72 @@
 from __future__ import annotations
 
+import pathlib
 import tomllib
-from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[3]
-MOTHERSHIP_REVISION = "3ed348bb2dfd06ed5795ee2da836844007410035"
-REFERENCES_REVISION = "b2892fb5347696ff24586456c19f4b17315fac49"
+import pytest
+
+MOTHERSHIP_REVISION = "44c809723a1e073970b9698a4d998e9c62901f6a"
+REFERENCES_REVISION = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def"
 
 
-def test__package__pins_exact_semantic_model_and_renderer_owners() -> None:
+@pytest.fixture(scope="session")
+def repository_root(pytestconfig: pytest.Config) -> pathlib.Path:
+    """Resolve the isolated service package rather than the outer API root."""
+    return pytestconfig.rootpath
+
+
+def test__package__pins_exact_semantic_model_and_renderer_owners(
+    *,
+    repository_root: pathlib.Path,
+) -> None:
+    """Require the exact upstream Git paths and resolved revisions in both files.
+
+    Parameters
+    ----------
+    repository_root
+        Service checkout containing the manifest and independently resolved lock.
+        This verifies source selection, not semantic equivalence of rendering.
+    """
     configuration: dict[str, Any] = tomllib.loads(
-        (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        (repository_root / "pyproject.toml").read_text(encoding="utf-8")
     )
     sources: dict[str, dict[str, str]] = configuration["tool"]["uv"]["sources"]
-    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
+    lock = tomllib.loads((repository_root / "uv.lock").read_text(encoding="utf-8"))
+    core = "https://github.com/eragasa/projectkoios.git"
+    references = "https://github.com/eragasa/projectkoios-references.git"
+    assert sources["projectkoios"] == {"git": core, "rev": MOTHERSHIP_REVISION}
+    assert sources["projectkoios-rendering"] == {
+        "git": references,
+        "rev": REFERENCES_REVISION,
+        "subdirectory": "python/distributions/rendering",
+    }
+    expected = {
+        "projectkoios": f"{core}?rev={MOTHERSHIP_REVISION}#{MOTHERSHIP_REVISION}",
+        "projectkoios-rendering": (
+            f"{references}?subdirectory=python%2Fdistributions%2Frendering"
+            f"&rev={REFERENCES_REVISION}#{REFERENCES_REVISION}"
+        ),
+    }
+    for name, url in expected.items():
+        assert [p["source"] for p in lock["package"] if p["name"] == name] == [
+            {"git": url}
+        ]
 
-    assert sources["projectkoios"]["rev"] == MOTHERSHIP_REVISION
-    assert sources["projectkoios-rendering"]["rev"] == REFERENCES_REVISION
-    assert MOTHERSHIP_REVISION in lock
-    assert REFERENCES_REVISION in lock
 
+def test__package__does_not_couple_legacy_or_scientific_producers(
+    *,
+    repository_root: pathlib.Path,
+) -> None:
+    """Check direct package requirements, not the transitive runtime graph.
 
-def test__package__does_not_couple_legacy_or_scientific_producers() -> None:
+    Parameters
+    ----------
+    repository_root
+        Isolated service root whose manifest must exclude producer packages.
+    """
     configuration: dict[str, Any] = tomllib.loads(
-        (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        (repository_root / "pyproject.toml").read_text(encoding="utf-8")
     )
     dependencies: list[str] = configuration["project"]["dependencies"]
     normalized = "\n".join(dependencies).lower()

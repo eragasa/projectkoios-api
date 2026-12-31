@@ -59,5 +59,5 @@ files = ["src/projectkoios/semantic_document_api", "test"]
 mypy_path = "src"
 
 [tool.uv.sources]
-projectkoios = { git = "https://github.com/eragasa/projectkoios.git", rev = "3ed348bb2dfd06ed5795ee2da836844007410035" }
-projectkoios-rendering = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "b2892fb5347696ff24586456c19f4b17315fac49", subdirectory = "packages/rendering" }
+projectkoios = { git = "https://github.com/eragasa/projectkoios.git", rev = "44c809723a1e073970b9698a4d998e9c62901f6a" }
+projectkoios-rendering = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def", subdirectory = "python/distributions/rendering" }

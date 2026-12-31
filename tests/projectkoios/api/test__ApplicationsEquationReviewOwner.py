@@ -53,7 +53,10 @@ from projectkoios.applications.pdf_corpus_ingestion import (
 from projectkoios.applications.pdf_corpus_ingestion.equation_review import (
     equation_candidate_artifact_key,
 )
-from projectkoios.references import AuthorizedRoot, RootStorageClass
+from projectkoios.references.filesystem.root.capability import AuthorizedRoot
+from projectkoios.references.filesystem.root.preflight.storage import (
+    RootStorageClass,
+)
 
 _RECORDED_AT = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
 _LATER_TIME = _RECORDED_AT + timedelta(hours=1)

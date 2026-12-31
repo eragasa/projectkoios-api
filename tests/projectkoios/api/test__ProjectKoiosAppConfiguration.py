@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from projectkoios.api.config import (
+    ConsumerReferenceResolutionConfiguration,
     CourseReferenceAuthorityActorConfiguration,
     DeploymentProfile,
     ProjectKoiosAppConfiguration,
@@ -63,6 +64,91 @@ def test__deployment_profile__rejects_unknown_value(
         match="KOIOS_DEPLOYMENT_PROFILE must be one of: public, control",
     ):
         ProjectKoiosAppConfiguration()
+
+
+def test__reference_resolution__has_no_default_database_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(
+        "KOIOS_REFERENCE_RESOLUTION_DATABASE_ROOT",
+        raising=False,
+    )
+    monkeypatch.delenv(
+        "KOIOS_REFERENCE_RESOLUTION_DATABASE_NAME",
+        raising=False,
+    )
+
+    resolution = ProjectKoiosAppConfiguration().consumer_reference_resolution
+
+    assert resolution.database_root is None
+    assert resolution.database_name == "consumer-reference-resolution.sqlite3"
+
+
+def test__reference_resolution__reads_server_owned_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(
+        "KOIOS_REFERENCE_RESOLUTION_DATABASE_ROOT",
+        "~/koios/reference-resolution",
+    )
+    monkeypatch.setenv(
+        "KOIOS_REFERENCE_RESOLUTION_DATABASE_NAME",
+        "snapshots.sqlite3",
+    )
+    monkeypatch.setenv("KOIOS_CROSSREF_MAILTO", "operator@example.test")
+    monkeypatch.setenv("KOIOS_OPENALEX_API_KEY", "server-owned-key")
+
+    configuration = ProjectKoiosAppConfiguration()
+    resolution = configuration.consumer_reference_resolution
+
+    assert (
+        resolution.database_root
+        == Path("~/koios/reference-resolution").expanduser()
+    )
+    assert resolution.database_name == "snapshots.sqlite3"
+    assert resolution.crossref_mailto == "operator@example.test"
+    assert resolution.openalex_api_key == "server-owned-key"
+    assert "server-owned-key" not in repr(resolution)
+
+
+@pytest.mark.parametrize(
+    ("variable", "value", "message"),
+    (
+        (
+            "KOIOS_REFERENCE_RESOLUTION_DATABASE_ROOT",
+            "",
+            "KOIOS_REFERENCE_RESOLUTION_DATABASE_ROOT must not be empty",
+        ),
+        (
+            "KOIOS_REFERENCE_RESOLUTION_DATABASE_NAME",
+            "../unsafe.sqlite3",
+            (
+                "consumer reference resolution database name must be a "
+                "bounded .sqlite3 leaf"
+            ),
+        ),
+        (
+            "KOIOS_CROSSREF_MAILTO",
+            "line\nbreak@example.test",
+            "KOIOS_CROSSREF_MAILTO must be a bounded email address",
+        ),
+        (
+            "KOIOS_OPENALEX_API_KEY",
+            " unsafe ",
+            "KOIOS_OPENALEX_API_KEY must be a bounded non-whitespace value",
+        ),
+    ),
+)
+def test__reference_resolution__rejects_unsafe_server_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+    variable: str,
+    value: str,
+    message: str,
+) -> None:
+    monkeypatch.setenv(variable, value)
+
+    with pytest.raises(ValueError, match=message):
+        ConsumerReferenceResolutionConfiguration()
 
 
 def test__equation_review__reads_one_explicit_document_root(

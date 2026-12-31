@@ -147,11 +147,13 @@ revision exists.
 
 The owner adapters are declared by the retained `equation-review-control`
 optional extra and imported only for configured PDF-corpus control capabilities.
-Applications commit `781bdb5` preserves `[pdf-corpus]` isolation from
-simulations/Physkit and owns the canonical unversioned transcript projection,
-deterministic equation queue, and citation-document processing registry. Runtime
-Ingestion is pinned to compatible descendant `30db475`; Applications retains
-`be60640` as exact extraction/package source-lineage metadata.
+Applications commit `c57124fc2063486bb846c4c2205235d63fb1bc57` preserves
+`[pdf-corpus]` isolation from simulations/Physkit and owns the canonical
+unversioned transcript projection and deterministic equation queue. The API uses
+Project Koios `0.2.1` revision `44c8097` and consolidated References workspace
+`c67eff7` for References, Ingestion, Search and the Pybtex integration. The
+historical Applications citation-document custody/processing stack is retired
+rather than restored through a compatibility layer.
 
 ## Local citation-document control
 
@@ -167,19 +169,20 @@ POST /citation-documents/{item_id}/process-private
 GET  /transcripts/{document_id}
 ```
 
-The catalog preserves References-owned order, opaque IDs, no-key source gaps,
-and separate bibliography, key-resolution, identity, document, receipt,
+The protocol preserves owner order, opaque IDs, no-key source gaps, and separate
+bibliography, key-resolution, identity, document, receipt,
 processing-admission, technical-ingestion, transcript, Search, and human states.
 Only `not-observed` after complete evaluation is missing. Upload accepts one raw
-`application/pdf` body with no filename or multipart surface and returns an
-immutable private custody receipt under an exact 50,000,000-byte transport and
-custody limit. Receipt does not start processing or grant rights.
+`application/pdf` body with no filename or multipart surface and applies an exact
+50,000,000-byte transport limit before calling the injected owner. Receipt does
+not start processing or grant rights.
 
 `process-private` is a separate synchronous local-operator command and returns
-only `SUCCEEDED`, `FAILED`, or `INDETERMINATE`. There is no queue, polling,
-progress, Search lifecycle, or automatic retry/repair. An indeterminate result
-exposes no transcript. Only registry-verified success can be read through the
-existing transcript detail route. With no injected owner, citation-document
+only `SUCCEEDED`, `FAILED`, or `INDETERMINATE`. There is no API-owned queue,
+polling, progress, Search lifecycle, or automatic retry/repair. An indeterminate
+result exposes no transcript. Only owner-verified success can be read through
+the existing transcript detail route. The API no longer supplies the retired
+Applications-specific adapter; with no current owner injected, citation-document
 routes return a sanitized `503`.
 
 ## Parsed transcript display
@@ -187,8 +190,8 @@ routes return a sanitized `503`.
 The control profile exposes a minimal read-only transcript display at
 `GET /transcripts` and `GET /transcripts/{document_id}`. One base completed
 document package may be configured explicitly; successful citation documents
-are composed through their verified registry. There is no default path or
-directory discovery:
+from an injected provider may be composed through that provider's verified
+projection. There is no default path or directory discovery:
 
 ```bash
 KOIOS_TRANSCRIPT_DOCUMENT_ROOT=/private/document-package
@@ -202,6 +205,26 @@ is preserved. Paths, extraction configuration, manifests, hashes, and artifact
 semantics are not exposed. An unconfigured collection is empty; a missing opaque
 document identity is `404`, while unavailable or invalid owner projections use
 sanitized provider errors.
+
+## Consumer reference resolution
+
+The CONTROL profile exposes `POST /api/control/reference-resolutions` for one
+bounded DOI or text-query lookup tied to an opaque consumer scope/context and
+idempotency key. The API delegates to the References-owned resolver and returns
+its exact canonical snapshot bytes; candidates remain provider observations with
+`not-reviewed` authority. This route performs no acceptance, PDF/content
+transfer, or consumer-specific domain operation. A configured References-owned SQLite
+store supplies scoped idempotency and exact process-restart replay without
+moving persistence semantics into the API. PUBLIC omits the route and constructs
+neither resolver nor filesystem capability.
+
+Set `KOIOS_REFERENCE_RESOLUTION_DATABASE_ROOT` to enable the default CONTROL
+composition; `KOIOS_REFERENCE_RESOLUTION_DATABASE_NAME` optionally changes its
+bounded SQLite leaf name. CONTROL then composes server-owned Crossref and
+OpenAlex clients without a startup network request. Optional
+`KOIOS_CROSSREF_MAILTO` and `KOIOS_OPENALEX_API_KEY` configuration remains
+server-side. The exact wire and sanitized failure contract is documented in
+[`docs/consumer-reference-resolution.md`](docs/consumer-reference-resolution.md).
 
 ## ksdft2effmass missing-PDF intake
 

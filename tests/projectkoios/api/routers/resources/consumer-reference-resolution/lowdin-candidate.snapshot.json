@@ -1,0 +1,58 @@
+{
+  "authority_status": "not-reviewed",
+  "candidates": {
+    "__projectkoios_type__": "tuple",
+    "items": [
+      {
+        "authors": {
+          "__projectkoios_type__": "tuple",
+          "items": [
+            "Per-Olov L\u00f6wdin"
+          ]
+        },
+        "candidate_id": "reference-resolution-candidate:sha256:d3380a49d8b19f2feaaca1702fd7d4dfeb25591fa9ffa73c4c012d3e1b140fac",
+        "doi": "10.1063/1.1747632",
+        "landing_url": "https://doi.org/10.1063/1.1747632",
+        "observation_id": "crossref-response-observation:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "primary_source_display_name": null,
+        "provider": "crossref",
+        "provider_record_id": "10.1063/1.1747632",
+        "publication_year": 1950,
+        "rank": 0,
+        "title": "On the Non-Orthogonality Problem",
+        "work_type": null
+      }
+    ]
+  },
+  "contract_id": "projectkoios.references.consumer-reference-resolution",
+  "contract_version": "0.1.0",
+  "provenance": {
+    "delivery_status": "provider-response",
+    "observation_id": "crossref-response-observation:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "parser_version": "crossref-message-v2",
+    "provenance_id": "reference-resolution-provenance:sha256:d2e4253b3f1af80e04bf38d8c1229774f977f9a24cc340d5fc2d1aefafd4f55a",
+    "provider": "crossref",
+    "response_bytes": 100,
+    "response_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "retrieved_at": "2026-12-22T07:00:00+00:00",
+    "source_url": "https://api.crossref.org/works/10.1063%2F1.1747632"
+  },
+  "reasons": {
+    "__projectkoios_type__": "tuple",
+    "items": []
+  },
+  "request": {
+    "consumer_alias": "Lowdin1950",
+    "consumer_context_id": "LOWDIN1950-LEM-003",
+    "consumer_context_revision": null,
+    "consumer_relation_kind": "formal-claim-source",
+    "consumer_scope_id": "projectkoios-formal",
+    "idempotency_key": "resolve-lowdin-1950",
+    "lookup_kind": "doi",
+    "lookup_value": "10.1063/1.1747632",
+    "request_id": "consumer-reference-resolution-request:sha256:e2a1a4309abc837fa7120d2c308942bc37bcb069ffa62745ea9696f61b252e06"
+  },
+  "schema_version": 1,
+  "snapshot_id": "consumer-reference-resolution:sha256:2a36af079bb6c90df4c1e0c6cd6aee8962193b9181a495349bd9a95bc593af08",
+  "status": "candidate"
+}

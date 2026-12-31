@@ -10,11 +10,12 @@ authors = [
 ]
 dependencies = [
     "fastapi>=0.115",
-    "projectkoios==0.0.0",
+    "projectkoios==0.2.1",
     "projectkoios-agent==0.0.0",
     "projectkoios-courses==0.0.0",
     "projectkoios-obsidian==0.0.0",
     "projectkoios-references==0.0.0",
+    "projectkoios-integration-pybtex==0.0.0",
     "projectkoios-search==0.0.0",
     "pydantic>=2.0",
     "python-multipart>=0.0.20",
@@ -55,7 +56,7 @@ target-version = "py314"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.mypy]
-mypy_path = ["src/python", "../projectkoios/src/python", "../projectkoios-agent/src/python", "../projectkoios-courses/src/python", "../projectkoios-references/src/python", "../projectkoios-search/src/python", "../projectkoios-obsidian/src/python"]
+mypy_path = ["src/python", "../projectkoios/python/src", "../projectkoios-agent/src/python", "../projectkoios-courses/src/python", "../projectkoios-references/src/python", "../projectkoios-references/packages/search/src/python", "../projectkoios-obsidian/src/python"]
 namespace_packages = true
 explicit_package_bases = true
 plugins = ["tools.course_reference_architecture_mypy"]
@@ -78,11 +79,12 @@ quote-style = "double"
 indent-style = "space"
 
 [tool.uv.sources]
-projectkoios = { git = "https://github.com/eragasa/projectkoios.git", rev = "233f36900b9b44c943ecc5e27f2968ad4bee97ad" }
+projectkoios = { git = "https://github.com/eragasa/projectkoios.git", rev = "44c809723a1e073970b9698a4d998e9c62901f6a" }
 projectkoios-agent = { path = "../projectkoios-agent", editable = true }
-projectkoios-applications = { path = "../projectkoios-applications", editable = false }
+projectkoios-applications = { git = "https://github.com/eragasa/projectkoios-applications.git", rev = "c57124fc2063486bb846c4c2205235d63fb1bc57" }
 projectkoios-courses = { git = "https://github.com/eragasa/projectkoios-courses.git", rev = "74174dc698a2a7c7d0ee09d80ea39a867d02fe62" }
-projectkoios-ingestion = { git = "https://github.com/eragasa/projectkoios-ingestion.git", rev = "30db4756049b762ec6ea9962d205424a66d699e3" }
+projectkoios-ingestion = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def", subdirectory = "packages/ingestion" }
 projectkoios-obsidian = { path = "../projectkoios-obsidian", editable = true }
-projectkoios-references = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "1a7a0066b0116661c8bb688d494865d6e8797e0f" }
-projectkoios-search = { path = "../projectkoios-search", editable = true }
+projectkoios-references = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" }
+projectkoios-integration-pybtex = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def", subdirectory = "python/distributions/pybtex" }
+projectkoios-search = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def", subdirectory = "packages/search" }

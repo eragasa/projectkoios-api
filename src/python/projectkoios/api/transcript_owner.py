@@ -40,7 +40,10 @@ from projectkoios.applications.pdf_corpus_ingestion import (
 from projectkoios.applications.pdf_corpus_ingestion import (
     project_document_transcript,
 )
-from projectkoios.references import AuthorizedRoot, RootStorageClass
+from projectkoios.references.filesystem.root.capability import AuthorizedRoot
+from projectkoios.references.filesystem.root.preflight.storage import (
+    RootStorageClass,
+)
 from pydantic import ValidationError
 
 _EXPECTED_CONTRACT_ID = (

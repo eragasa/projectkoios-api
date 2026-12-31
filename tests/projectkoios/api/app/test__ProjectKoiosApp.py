@@ -1,6 +1,7 @@
 # dev/spike_fastapi_app_boundary/tests/app/test__ProjectKoiosApp.py
 
 from dataclasses import dataclass
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -9,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from projectkoios.api.app import ProjectKoiosApp  # noqa: E402
 from projectkoios.api.config import (  # noqa: E402
+    ConsumerReferenceResolutionConfiguration,
     DeploymentProfile,
     ProjectKoiosAppConfiguration,
 )
@@ -113,6 +115,7 @@ def test__create_app__public_profile_excludes_control_routes() -> None:
     assert "/github/tasks" not in paths
     assert "/citation-reviews" not in paths
     assert "/citation-documents" not in paths
+    assert "/api/control/reference-resolutions" not in paths
     assert "/literature-review/progress" not in paths
     assert "/equation-reviews" not in paths
     assert "/transcripts" not in paths
@@ -191,6 +194,142 @@ def test__create_app__control_authority_uses_server_actor_configuration(
     )
 
 
+def test__create_app__public_profile_does_not_construct_reference_resolver(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    crossref_factory = Mock(side_effect=AssertionError("must not construct"))
+    openalex_factory = Mock(side_effect=AssertionError("must not construct"))
+    resolver_factory = Mock(side_effect=AssertionError("must not construct"))
+    root_factory = Mock(side_effect=AssertionError("must not construct"))
+    store_factory = Mock(side_effect=AssertionError("must not construct"))
+    persisted_factory = Mock(side_effect=AssertionError("must not construct"))
+    monkeypatch.setattr(
+        "projectkoios.references.enrichment.CrossrefClient",
+        crossref_factory,
+    )
+    monkeypatch.setattr(
+        "projectkoios.references.openalex.create_openalex_works_provider",
+        openalex_factory,
+    )
+    monkeypatch.setattr(
+        "projectkoios.references.resolution."
+        "ProviderBackedConsumerReferenceResolver",
+        resolver_factory,
+    )
+    monkeypatch.setattr(
+        "projectkoios.references.filesystem.root.capability."
+        "AuthorizedRoot.create",
+        root_factory,
+    )
+    monkeypatch.setattr(
+        "projectkoios.references.adapters.sql.sqlite."
+        "reference_resolution_snapshot_store."
+        "SqliteConsumerReferenceResolutionSnapshotStore",
+        store_factory,
+    )
+    monkeypatch.setattr(
+        "projectkoios.references.resolution.PersistedConsumerReferenceResolver",
+        persisted_factory,
+    )
+
+    app = ProjectKoiosApp.create_app(
+        configuration=ProjectKoiosAppConfiguration(
+            deployment_profile=DeploymentProfile.PUBLIC
+        )
+    )
+
+    assert "/api/control/reference-resolutions" not in app.openapi()["paths"]
+    crossref_factory.assert_not_called()
+    openalex_factory.assert_not_called()
+    resolver_factory.assert_not_called()
+    root_factory.assert_not_called()
+    store_factory.assert_not_called()
+    persisted_factory.assert_not_called()
+
+
+def test__create_app__control_constructs_server_owned_reference_resolver(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    crossref_provider = object()
+    openalex_provider = object()
+    provider_resolver = object()
+    database_capability = object()
+    snapshot_store = Mock()
+    resolver = Mock()
+    crossref_factory = Mock(return_value=crossref_provider)
+    openalex_factory = Mock(return_value=openalex_provider)
+    resolver_factory = Mock(return_value=provider_resolver)
+    root_factory = Mock(return_value=database_capability)
+    store_factory = Mock(return_value=snapshot_store)
+    persisted_factory = Mock(return_value=resolver)
+    monkeypatch.setattr(
+        "projectkoios.references.enrichment.CrossrefClient",
+        crossref_factory,
+    )
+    monkeypatch.setattr(
+        "projectkoios.references.openalex.create_openalex_works_provider",
+        openalex_factory,
+    )
+    monkeypatch.setattr(
+        "projectkoios.references.resolution."
+        "ProviderBackedConsumerReferenceResolver",
+        resolver_factory,
+    )
+    monkeypatch.setattr(
+        "projectkoios.references.filesystem.root.capability."
+        "AuthorizedRoot.create",
+        root_factory,
+    )
+    monkeypatch.setattr(
+        "projectkoios.references.adapters.sql.sqlite."
+        "reference_resolution_snapshot_store."
+        "SqliteConsumerReferenceResolutionSnapshotStore",
+        store_factory,
+    )
+    monkeypatch.setattr(
+        "projectkoios.references.resolution.PersistedConsumerReferenceResolver",
+        persisted_factory,
+    )
+
+    app = ProjectKoiosApp.create_app(
+        configuration=ProjectKoiosAppConfiguration(
+            deployment_profile=DeploymentProfile.CONTROL,
+            consumer_reference_resolution=(
+                ConsumerReferenceResolutionConfiguration(
+                    database_root=tmp_path / "resolution-database",
+                    database_name="resolution.sqlite3",
+                    crossref_mailto="operator@example.test",
+                    openalex_api_key="server-owned-key",
+                )
+            ),
+        )
+    )
+
+    crossref_factory.assert_called_once_with(mailto="operator@example.test")
+    openalex_factory.assert_called_once_with(api_key="server-owned-key")
+    resolver_factory.assert_called_once_with(
+        metadata_provider=crossref_provider,
+        openalex_provider=openalex_provider,
+    )
+    root_factory.assert_called_once()
+    root_arguments = root_factory.call_args.kwargs
+    assert root_arguments["path"] == tmp_path / "resolution-database"
+    assert root_arguments["root_alias"] == (
+        "consumer-reference-resolution-database"
+    )
+    store_factory.assert_called_once_with(
+        database_root=database_capability,
+        database_name="resolution.sqlite3",
+    )
+    snapshot_store.initialize.assert_called_once_with()
+    persisted_factory.assert_called_once_with(
+        resolver=provider_resolver,
+        repository=snapshot_store,
+    )
+    assert "/api/control/reference-resolutions" in app.openapi()["paths"]
+
+
 def test__create_app__control_profile_includes_control_routes() -> None:
     app = ProjectKoiosApp.create_app(
         configuration=ProjectKoiosAppConfiguration(
@@ -208,6 +347,7 @@ def test__create_app__control_profile_includes_control_routes() -> None:
     assert "/citation-documents" in paths
     assert "/citation-documents/{item_id}/source" in paths
     assert "/citation-documents/{item_id}/process-private" in paths
+    assert "/api/control/reference-resolutions" in paths
     assert "/literature-review/progress" in paths
     assert "/equation-reviews" in paths
     assert "/transcripts" in paths
@@ -225,17 +365,30 @@ def test__create_app__control_profile_includes_control_routes() -> None:
         "/courses/{course_id}/references/{item_id}/asset-decision-preview"
         in paths
     )
-    unavailable = TestClient(app).get(
+    client = TestClient(app)
+    unavailable = client.get(
         "/project-reference-intake/ksdft2effmass/missing-pdfs"
     )
     assert unavailable.status_code == 503
     assert unavailable.json() == {"detail": "reference owner is unavailable"}
-    authority_unavailable = TestClient(app).get(
-        "/courses/dlsu.phy627m.gs1/references"
-    )
+    authority_unavailable = client.get("/courses/dlsu.phy627m.gs1/references")
     assert authority_unavailable.status_code == 503
     assert authority_unavailable.json() == {
         "code": "OWNER_UNAVAILABLE",
         "detail": "reference owner is unavailable",
+    }
+    resolution_unavailable = client.post(
+        "/api/control/reference-resolutions",
+        json={
+            "consumer_scope_id": "formal",
+            "consumer_context_id": "LOWDIN1950-LEM-003",
+            "lookup_kind": "doi",
+            "lookup_value": "10.1063/1.1747632",
+            "idempotency_key": "resolve-lowdin-1950",
+        },
+    )
+    assert resolution_unavailable.status_code == 503
+    assert resolution_unavailable.json() == {
+        "detail": "consumer reference resolver is unavailable"
     }
     assert app.state.deployment_profile == "control"

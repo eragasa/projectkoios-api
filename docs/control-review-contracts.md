@@ -3,35 +3,26 @@
 ## Scope and provenance
 
 This repository owns the HTTP DTOs, router contracts, and deterministic OpenAPI
-for the combined public and control surface. This integration explicitly merges
-the complete equation-review branch at
-`5ea1128dce3e7c8d93272ff0155f2e2d81c8a72e` into the preserved organizer
-snapshot `7454c022a0844496a87032c7fa728087a78ef662` (tree
-`65129071cd8211f1d18f6e5065b995173ba3863e`). Its reviewed sources also include:
+for the combined public and control surface. The current compatibility graph is
+bound atomically to:
 
-- transcript snapshot `b8e9b381e1f03d67afbfe291a46632512698450b`
-  (tree `9563c0150f9ba8f9d5a5eaf6ab4379a24eac6a52`); and
-- Web equation-review proposal
-  `6e435cf2ca1b20ed129f806e1874eabed193ec41`, specifically
-  `docs/equation-review-api-contract.md` and its provisional TypeScript
-  projection; and
-- applications exact transcript projection plus the retained deterministic
-  equation queue, schema `3` owner, and citation-document owner at
-  `781bdb58ce8ce7a4860edc66abaf190b42c91236` (tree
-  `de6257c720fa73caff21b393af4a3fb4858fd617`).
+- Applications commit `c57124fc2063486bb846c4c2205235d63fb1bc57`
+  (tree `9617d96e6baca5b53f71c10845d786a58119b6c0`) for the retained
+  equation-review and transcript owner contracts;
+- Project Koios `0.2.1` compatibility revision
+  `44c809723a1e073970b9698a4d998e9c62901f6a` (tree
+  `430c31529f6c84d4ba468c8bfabbc10f45b2c996`); and
+- consolidated References workspace
+  `c67eff7b7daf73834c8a6bd03a0aa0e8269d8def` (tree
+  `d56473de298cd2f61441a9c6f060aa844906754c`) as the single source for
+  References, Ingestion, Search and the Pybtex integration.
 
-The citation-document slice additionally binds exact ksdft commit
-`3ec21b4318020d700be671a8f220b2149b3d28c7` (tree
-`9953c0e99a28443426b5093852292f7cfbada2cc`), References commit
-`f1ca7b4aee552af131ff7af7d1408d33dd338c93` (tree
-`b37672e36af13014dc25170be725fbf3f909c2d7`), and Ingestion lineage commit
-`be60640bec4fe15cc88b24161545eb1027ffbd2e` (tree
-`d386a1744f79463fd7cd0b3087ee5fc361e0f7d5`). The runtime Ingestion checkout is
-the dependency-compatible descendant `30db4756049b762ec6ea9962d205424a66d699e3`
-(tree `dd171a3ea215d70bd0852fa4c50ff6e26291ded5`); its PDF subtree is identical
-to the lineage commit. The compatible transitive core source is commit
-`233f36900b9b44c943ecc5e27f2968ad4bee97ad` (tree
-`b7c3ffd23086e7ef184c990267d48a56dd87282b`).
+Applications `c57124f` retires its unsupported citation-document
+custody/processing stack rather than restoring historical contracts through
+aliases or compatibility shims. Its compact sorted UTF-8 artifact codec remains
+an Applications-owned wire contract with exact golden-byte and SHA-256 tests.
+The API retains the owner-neutral citation-document HTTP protocol but removes
+its historical Applications-specific adapter.
 
 The primary course/project repositories and the working organizer owner
 integration are retained unchanged in behavior. The equation-review and
@@ -46,17 +37,21 @@ The API owns only:
 - HTTP paths, query limits, status codes, and safe error envelopes;
 - narrow `Protocol` ports for owner-supplied projections;
 - a bounded path-free display projection for explicitly configured and
-  registry-verified parsed transcripts;
+  owner-verified parsed transcripts;
 - the explicit, content-addressed `pizzi2020` equation read boundary;
 - narrow adapters to the Applications-owned deterministic queue/schema `3`
-  append seams and synchronous citation-document custody/processing registry,
-  with read compatibility for legacy equation schema-2 revisions; and
+  append seams, with read compatibility for legacy equation schema-2 revisions;
+- an owner-neutral citation-document provider protocol with no built-in current
+  owner adapter;
+- the [CONTROL reference-resolution transport](consumer-reference-resolution.md),
+  which delegates provider lookup and durable replay to References; and
 - `openapi/control.openapi.json`.
 
 It does not scan equation files, ingest transcripts, process PDFs, or
 reimplement equation persistence. The applications package alone validates and
-appends human equation revisions. Transcript routes return `503` until an owner
-adapter is explicitly injected. Public course/project catalogs retain their
+appends human equation revisions. An unconfigured transcript collection is
+empty; a configured but unavailable provider returns `503`. Public course/project
+catalogs retain their
 product-owned JSON repositories. Organizer status, control, and events retain
 the preserved `projectkoios-agent` SQLite catalog owner selected by
 `KOIOS_ORGANIZER_CATALOG` or `KOIOS_DATA_ROOT`.
@@ -113,8 +108,8 @@ order: `page_index` is contiguous from zero, `physical_page` equals
 are unique, and the number of pages exactly equals `physical_page_count`.
 
 A collection contains at most 10,001 distinct documents: the optional configured
-package plus up to 10,000 verified successful citation-document transcript
-projections. A
+package plus up to 10,000 owner-verified successful citation-document
+transcript projections. A
 document contains 1–10,000 pages, each page contains at most 1,000,000 text
 characters, and total page text is limited to 10,000,000 characters. All DTOs
 reject extra fields and all identities use the shared 256-character path-free
@@ -150,38 +145,36 @@ missing. Responses expose neither filenames nor private paths.
 Source receipt accepts exactly one raw `application/pdf` request body; there is
 no multipart filename or extra-part surface. The API counts every received chunk
 and spools only up to the exact **50,000,000-byte** transport limit before calling
-the owner. Applications-owned private custody independently enforces PDF magic,
-immutable content-addressed receipt, private atomic storage, bounded reads, and
-partial-file cleanup. Receipt creation does not imply citation linkage,
-admission, rights, extraction, or processing.
+an explicitly injected provider. That provider owns custody validation,
+immutable storage, bounded reads, cleanup, authority, admission, and processing
+semantics. Receipt creation does not imply citation linkage, admission, rights,
+extraction, or processing.
 
-`process-private` is a separate, explicit local-operator command. It binds the
-current projection, selected identity item, immutable receipt, and configured
-local authority/admission identities, then runs Applications-owned extraction
-and publication synchronously. The response is terminal: `SUCCEEDED`, `FAILED`,
-or `INDETERMINATE`. There is no queue, background work, polling, progress,
-workflow identity, Search lifecycle, automatic retry, overwrite, or repair.
+`process-private` is a separate, explicit local-operator command against the
+injected provider. The response is terminal: `SUCCEEDED`, `FAILED`, or
+`INDETERMINATE`. There is no API-owned queue, background work, polling,
+progress, workflow identity, Search lifecycle, automatic retry, overwrite, or
+repair.
 `INDETERMINATE` means publication may be partial or unknown and requires manual
 reconciliation; it exposes no transcript projection.
 
-The catalog replays every retained registry link into a fresh References
-projection and preserves every matching terminal result in registry order. It
-projects receipt/admission evidence, `NOT_REQUESTED|SUCCEEDED|FAILED|INDETERMINATE`
-technical states, `NOT_AVAILABLE|AUTOMATED_UNREVIEWED` transcript state, fixed
-`NOT_EVALUATED` Search and human/scientific axes, and exact permitted actions.
-Competing results are retained rather than selected by last-write-wins; the
-single technical-ingestion status is nullable in that ambiguous case while the
-ordered `technical_ingestion_statuses` and result summaries remain complete.
+The provider projection may preserve receipt/admission evidence,
+`NOT_REQUESTED|SUCCEEDED|FAILED|INDETERMINATE` technical states,
+`NOT_AVAILABLE|AUTOMATED_UNREVIEWED` transcript state, fixed `NOT_EVALUATED`
+Search and human/scientific axes, and exact permitted actions. The API strictly
+revalidates that bounded projection but does not infer or reconstruct owner
+state.
 
-Only one unambiguous registry-verified `SUCCEEDED` result receives a nullable
+Only one unambiguous owner-verified `SUCCEEDED` result receives a nullable
 `transcript_document_id` and `OPEN_TRANSCRIPT` action through the existing
 `GET /transcripts/{document_id}` projection. Citation routes do not create a
-nested transcript route. The API owns only bounded transport, DTO translation,
-strict provider revalidation, safe fixed error envelopes, and HTTP behavior;
-References owns the catalog/link projection and Applications owns custody,
-processing, persistence, and the successful-transcript registry. Until a
-citation owner is explicitly injected, citation routes return fixed `503`
-owner-unavailable responses.
+nested transcript route. The API owns only bounded transport, DTO translation, strict provider
+revalidation, safe fixed error envelopes, and HTTP behavior. The injected
+provider owns projection, custody, processing, persistence, and any
+successful-transcript registry. The API no longer supplies the retired
+Applications-specific citation-document adapter. Until another current owner is
+explicitly injected, citation routes return fixed `503` owner-unavailable
+responses.
 
 ## Transcript review surface
 
@@ -329,37 +322,39 @@ consumer moves to this contract, it must:
 ## Declared dependency seam and hosted availability
 
 The organizer runtime remains the primary dependency
-`projectkoios-agent==0.0.0`, pinned in CI to merged commit
+`projectkoios-agent==0.0.0`, pinned in CI to commit
 `e531cff8f65422d9c0cfab5aaa903c1ebdd778c0` (tree
 `84b9182d5fffc594bae6520de49e77ee7e535cf8`). The private PDF-corpus owner
 adapters are declared behind the retained API `equation-review-control` optional
 extra. Public startup and an unconfigured control profile do not import
 `projectkoios.applications`; only construction of a configured equation-review
-or transcript control owner imports the owner chain. The only applications
+or transcript control owner imports the owner chain. The only Applications
 capability selected by that runtime extra is
-`projectkoios-applications[pdf-corpus]==0.1.0.dev0`. The development extra also
-names `projectkoios-ingestion[pdf]` so `uv` can bind that unpublished transitive
-requirement to the reviewed Ingestion Git source; dependency sources are not
-inherited from another package. The API maps Project Koios core to exact commit
-`233f36900b9b44c943ecc5e27f2968ad4bee97ad`, matching the approved References
-and runtime Ingestion sources. These lock aids do not broaden the control runtime
-extra. There is no API dependency or source mapping for
-`projectkoios-simulations` or Physkit.
+`projectkoios-applications[pdf-corpus]==0.1.0.dev0` at exact commit
+`c57124fc2063486bb846c4c2205235d63fb1bc57` (tree
+`9617d96e6baca5b53f71c10845d786a58119b6c0`).
 
-Applications commit `781bdb5` retains separate simulation, example, and
-development capabilities while owning the canonical unversioned transcript
-projection, deterministic equation queue, canonical schema-3 reviewer math
-bodies, and citation-document custody/processing registry. Lock consistency
-against tree `de6257c720fa73caff21b393af4a3fb4858fd617` resolves 47 packages
-(including the preserved organizer owner) and produces no
-`projectkoios-simulations` or Physkit package record. A guarded import/startup
-check also proves that configured equation-review and transcript control owners
-can load through `[pdf-corpus]` while imports of simulations and Physkit are
-rejected. Citation-document composition is explicitly injected. The API
-contains no copied owner persistence, PDF extraction, or artifact parsing code.
+Dependency sources are declared directly because `uv` does not inherit source
+mappings from another package. Project Koios is pinned to `0.2.1` at exact
+compatibility revision `44c809723a1e073970b9698a4d998e9c62901f6a`.
+References, Ingestion, Search and Pybtex integration resolve from consolidated
+workspace revision `c67eff7b7daf73834c8a6bd03a0aa0e8269d8def`, at the root,
+`packages/ingestion`, `packages/search` and `python/distributions/pybtex`,
+respectively. There is no mixed
+standalone Ingestion/Search graph, compatibility override, API dependency, or
+source mapping for `projectkoios-simulations` or Physkit.
 
-Hosted verification pins and verifies Applications `781bdb5`, runtime Ingestion
-`30db475`, Project Koios core `233f369`, and References `f1ca7b4` before the
-locked dependency and API checks. Applications continues to assert the exact
-`be60640` Ingestion extraction/package lineage. Source availability is therefore
-fail-closed at checkout. No push is performed by this change.
+Applications `c57124f` owns the canonical unversioned transcript projection,
+deterministic equation queue, canonical schema-3 reviewer math bodies, and its
+compact artifact codec. It no longer owns the retired citation-document stack.
+A guarded import/startup test proves that configured equation-review and
+transcript control owners load through `[pdf-corpus]` while imports of
+simulations and Physkit are rejected. The API contains no copied owner
+persistence, PDF extraction, or artifact parsing code.
+
+Hosted verification checks the exact Applications, Project Koios, References,
+Agent, Obsidian, and Courses commits and trees before the locked API checks.
+Source availability is fail-closed at checkout. These checks produce bounded
+software-verification evidence only; they do not establish deployment,
+authentication, live scope, v1 cutover, scientific correctness, or human
+acceptance.

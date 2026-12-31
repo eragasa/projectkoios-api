@@ -1946,6 +1946,269 @@
         "title": "CitationSourceLocatorResponse",
         "type": "object"
       },
+      "ConsumerReferenceResolutionRequestModel": {
+        "additionalProperties": false,
+        "description": "Bounded HTTP transfer request for one owner resolution action.",
+        "properties": {
+          "consumer_alias": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,199}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consumer Alias"
+          },
+          "consumer_context_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,511}$",
+            "title": "Consumer Context Id",
+            "type": "string"
+          },
+          "consumer_context_revision": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 73,
+                "pattern": "^[a-z][a-z0-9.-]*:sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consumer Context Revision"
+          },
+          "consumer_relation_kind": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[a-z][a-z0-9._+-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consumer Relation Kind"
+          },
+          "consumer_scope_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9._+-]{0,127}$",
+            "title": "Consumer Scope Id",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 512,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,511}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "lookup_kind": {
+            "enum": [
+              "doi",
+              "query"
+            ],
+            "title": "Lookup Kind",
+            "type": "string"
+          },
+          "lookup_value": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Lookup Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "consumer_scope_id",
+          "consumer_context_id",
+          "lookup_kind",
+          "lookup_value",
+          "idempotency_key"
+        ],
+        "title": "ConsumerReferenceResolutionRequestModel",
+        "type": "object"
+      },
+      "ConsumerReferenceResolutionRequestProjection": {
+        "additionalProperties": false,
+        "description": "The normalized request material embedded in an owner snapshot.",
+        "properties": {
+          "consumer_alias": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,199}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consumer Alias"
+          },
+          "consumer_context_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,511}$",
+            "title": "Consumer Context Id",
+            "type": "string"
+          },
+          "consumer_context_revision": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 73,
+                "pattern": "^[a-z][a-z0-9.-]*:sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consumer Context Revision"
+          },
+          "consumer_relation_kind": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[a-z][a-z0-9._+-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consumer Relation Kind"
+          },
+          "consumer_scope_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9._+-]{0,127}$",
+            "title": "Consumer Scope Id",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 512,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,511}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "lookup_kind": {
+            "enum": [
+              "doi",
+              "query"
+            ],
+            "title": "Lookup Kind",
+            "type": "string"
+          },
+          "lookup_value": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Lookup Value",
+            "type": "string"
+          },
+          "request_id": {
+            "maxLength": 512,
+            "minLength": 64,
+            "pattern": "^consumer-reference-resolution-request:sha256:[0-9a-f]{64}$",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "consumer_alias",
+          "consumer_context_id",
+          "consumer_context_revision",
+          "consumer_relation_kind",
+          "consumer_scope_id",
+          "idempotency_key",
+          "lookup_kind",
+          "lookup_value",
+          "request_id"
+        ],
+        "title": "ConsumerReferenceResolutionRequestProjection",
+        "type": "object"
+      },
+      "ConsumerReferenceResolutionResponse": {
+        "additionalProperties": false,
+        "description": "Strict API schema for the exact References-owned snapshot mapping.",
+        "properties": {
+          "authority_status": {
+            "const": "not-reviewed",
+            "title": "Authority Status",
+            "type": "string"
+          },
+          "candidates": {
+            "$ref": "#/components/schemas/ReferenceResolutionCandidatesTuple"
+          },
+          "contract_id": {
+            "const": "projectkoios.references.consumer-reference-resolution",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "contract_version": {
+            "const": "0.1.0",
+            "title": "Contract Version",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ReferenceResolutionProvenanceResponse"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/ReferenceResolutionReasonsTuple"
+          },
+          "request": {
+            "$ref": "#/components/schemas/ConsumerReferenceResolutionRequestProjection"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "snapshot_id": {
+            "maxLength": 512,
+            "minLength": 64,
+            "pattern": "^consumer-reference-resolution:sha256:[0-9a-f]{64}$",
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "candidate",
+              "conflict",
+              "unresolved"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authority_status",
+          "candidates",
+          "contract_id",
+          "contract_version",
+          "provenance",
+          "reasons",
+          "request",
+          "schema_version",
+          "snapshot_id",
+          "status"
+        ],
+        "title": "ConsumerReferenceResolutionResponse",
+        "type": "object"
+      },
       "CourseMaterialsStatus": {
         "enum": [
           "inventory-only",
@@ -6105,6 +6368,309 @@
         "title": "ReferenceRecordMatchResponse",
         "type": "object"
       },
+      "ReferenceResolutionAuthorsTuple": {
+        "additionalProperties": false,
+        "description": "Core typed-JSON tuple envelope for one candidate's authors.",
+        "properties": {
+          "__projectkoios_type__": {
+            "const": "tuple",
+            "title": "Projectkoios Type",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "maxLength": 65536,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1024,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "__projectkoios_type__",
+          "items"
+        ],
+        "title": "ReferenceResolutionAuthorsTuple",
+        "type": "object"
+      },
+      "ReferenceResolutionCandidateResponse": {
+        "additionalProperties": false,
+        "description": "One bounded provider-derived candidate with no acceptance authority.",
+        "properties": {
+          "authors": {
+            "$ref": "#/components/schemas/ReferenceResolutionAuthorsTuple"
+          },
+          "candidate_id": {
+            "maxLength": 512,
+            "minLength": 64,
+            "pattern": "^reference-resolution-candidate:sha256:[0-9a-f]{64}$",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doi"
+          },
+          "landing_url": {
+            "anyOf": [
+              {
+                "maxLength": 16384,
+                "minLength": 1,
+                "pattern": "^https?://",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Url"
+          },
+          "observation_id": {
+            "maxLength": 512,
+            "minLength": 73,
+            "pattern": "^[a-z][a-z0-9.-]*:sha256:[0-9a-f]{64}$",
+            "title": "Observation Id",
+            "type": "string"
+          },
+          "primary_source_display_name": {
+            "anyOf": [
+              {
+                "maxLength": 65536,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Source Display Name"
+          },
+          "provider": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9._+-]{0,127}$",
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_record_id": {
+            "anyOf": [
+              {
+                "maxLength": 65536,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Record Id"
+          },
+          "publication_year": {
+            "anyOf": [
+              {
+                "maximum": 9999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication Year"
+          },
+          "rank": {
+            "exclusiveMaximum": 100.0,
+            "minimum": 0.0,
+            "title": "Rank",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 65536,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "work_type": {
+            "anyOf": [
+              {
+                "maxLength": 65536,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Type"
+          }
+        },
+        "required": [
+          "authors",
+          "candidate_id",
+          "doi",
+          "landing_url",
+          "observation_id",
+          "primary_source_display_name",
+          "provider",
+          "provider_record_id",
+          "publication_year",
+          "rank",
+          "title",
+          "work_type"
+        ],
+        "title": "ReferenceResolutionCandidateResponse",
+        "type": "object"
+      },
+      "ReferenceResolutionCandidatesTuple": {
+        "additionalProperties": false,
+        "description": "Core typed-JSON tuple envelope for ordered candidates.",
+        "properties": {
+          "__projectkoios_type__": {
+            "const": "tuple",
+            "title": "Projectkoios Type",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceResolutionCandidateResponse"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "__projectkoios_type__",
+          "items"
+        ],
+        "title": "ReferenceResolutionCandidatesTuple",
+        "type": "object"
+      },
+      "ReferenceResolutionProvenanceResponse": {
+        "additionalProperties": false,
+        "description": "Credential-free evidence for the exact provider observation.",
+        "properties": {
+          "delivery_status": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9._+-]{0,127}$",
+            "title": "Delivery Status",
+            "type": "string"
+          },
+          "observation_id": {
+            "maxLength": 512,
+            "minLength": 73,
+            "pattern": "^[a-z][a-z0-9.-]*:sha256:[0-9a-f]{64}$",
+            "title": "Observation Id",
+            "type": "string"
+          },
+          "parser_version": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9._+-]{0,127}$",
+            "title": "Parser Version",
+            "type": "string"
+          },
+          "provenance_id": {
+            "maxLength": 512,
+            "minLength": 64,
+            "pattern": "^reference-resolution-provenance:sha256:[0-9a-f]{64}$",
+            "title": "Provenance Id",
+            "type": "string"
+          },
+          "provider": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9._+-]{0,127}$",
+            "title": "Provider",
+            "type": "string"
+          },
+          "response_bytes": {
+            "maximum": 2000000.0,
+            "minimum": 0.0,
+            "title": "Response Bytes",
+            "type": "integer"
+          },
+          "response_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Response Sha256",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "source_url": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "pattern": "^https://",
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_status",
+          "observation_id",
+          "parser_version",
+          "provenance_id",
+          "provider",
+          "response_bytes",
+          "response_sha256",
+          "retrieved_at",
+          "source_url"
+        ],
+        "title": "ReferenceResolutionProvenanceResponse",
+        "type": "object"
+      },
+      "ReferenceResolutionReasonsTuple": {
+        "additionalProperties": false,
+        "description": "Core typed-JSON tuple envelope for closed safe outcome reasons.",
+        "properties": {
+          "__projectkoios_type__": {
+            "const": "tuple",
+            "title": "Projectkoios Type",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "enum": [
+                "no-provider-match",
+                "request-provider-identifier-conflict"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "__projectkoios_type__",
+          "items"
+        ],
+        "title": "ReferenceResolutionReasonsTuple",
+        "type": "object"
+      },
       "RenderedCandidateEntryResponse": {
         "additionalProperties": false,
         "properties": {
@@ -6997,6 +7563,88 @@
         "summary": "Read Root",
         "tags": [
           "core"
+        ]
+      }
+    },
+    "/api/control/reference-resolutions": {
+      "post": {
+        "description": "Resolve one DOI or text query for an opaque consumer context. The response is provider observation only: it grants no identity acceptance, content transfer, or consumer-domain authority. The References owner may durably replay the exact snapshot under the scoped idempotency key. The successful body is the exact canonical snapshot serialized by that owner.",
+        "operationId": "resolve_reference_api_control_reference_resolutions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsumerReferenceResolutionRequestModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerReferenceResolutionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The scoped idempotency key names another request."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The bounded consumer resolution request is invalid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The consumer reference resolver failed unexpectedly."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The resolver returned an invalid or failed response."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The consumer reference resolver is unavailable."
+          }
+        },
+        "summary": "Resolve Reference",
+        "tags": [
+          "consumer-reference-resolution"
         ]
       }
     },

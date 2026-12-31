@@ -1,60 +1,72 @@
 # API GitHubTask sequence
 
-`.github/workflows/ci.yml` expresses hosted verification as an ordered sequence of
-bounded `GitHubTask` steps. `GitHubTask` is a workflow naming and review
-convention, not a new workflow engine, persisted task model, or authorization
-record.
+`.github/workflows/ci.yml` expresses hosted software verification as an ordered
+sequence of bounded `GitHubTask` steps. `GitHubTask` is a workflow naming and
+review convention, not a new workflow engine, persisted task model, or
+authorization record.
 
-The intended sequence checks out the API candidate and exact reviewed revisions
-of Applications, runtime Ingestion, Project Koios core, organizer, Search,
-Obsidian, Courses, and References; synchronizes `uv.lock`; validates the
-product-owned public catalogs; checks formatting and Ruff; runs strict mypy; verifies
-deterministic OpenAPI; and runs the full API test suite.
+The root API sequence checks out the API candidate and the exact owner revisions
+below, verifies each declared commit and tree, synchronizes `uv.lock`, validates
+the public catalogs, checks formatting and Ruff, runs strict mypy, verifies the
+committed deterministic OpenAPI document, runs the full API test suite, builds
+sdist/wheel artifacts, and performs a fresh installed-wheel import smoke against
+the same exact owner revisions.
 
-The reviewed runtime and data pins are:
+A separate `semantic-document-api` job verifies the isolated package under
+`python/` with its own lock, formatting, Ruff, mypy, pytest, and build steps.
+That package remains independently packaged; it does not alter or inherit the
+root API owner graph below.
 
-| Source | Checkout role | Exact commit | Exact tree |
+## Immutable owner graph
+
+| Source | Role | Exact commit | Exact tree |
 |---|---|---|---|
-| Applications | Runtime owner | `781bdb58ce8ce7a4860edc66abaf190b42c91236` | `de6257c720fa73caff21b393af4a3fb4858fd617` |
-| Ingestion | Runtime owner | `30db4756049b762ec6ea9962d205424a66d699e3` | `dd171a3ea215d70bd0852fa4c50ff6e26291ded5` |
-| Project Koios core | Runtime dependency | `233f36900b9b44c943ecc5e27f2968ad4bee97ad` | `b7c3ffd23086e7ef184c990267d48a56dd87282b` |
-| Project Koios public catalogs | CI data only | `88c37990fd37650b3091b2cb2f605a589ab624f4` | `b102469ba33bc6c677ac93d1186a72b1496f5bc8` |
-| Courses | Scope/order owner | `74174dc698a2a7c7d0ee09d80ea39a867d02fe62` | `83766ad879a26241d5b79a9dbd544f3dd4fdb6a3` |
-| References | Authority owner | `1a7a0066b0116661c8bb688d494865d6e8797e0f` | `033a2ba752213d6389c9f458819cc01b036b8bbb` |
+| Applications | Configured equation/transcript owner | `c57124fc2063486bb846c4c2205235d63fb1bc57` | `9617d96e6baca5b53f71c10845d786a58119b6c0` |
+| Project Koios | Core `0.2.1` compatibility revision and public catalogs | `44c809723a1e073970b9698a4d998e9c62901f6a` | `430c31529f6c84d4ba468c8bfabbc10f45b2c996` |
+| References workspace | References, Ingestion, Search, Pybtex integration and Rendering owner | `c67eff7b7daf73834c8a6bd03a0aa0e8269d8def` | `d56473de298cd2f61441a9c6f060aa844906754c` |
+| Agent | Organizer owner | `e531cff8f65422d9c0cfab5aaa903c1ebdd778c0` | `84b9182d5fffc594bae6520de49e77ee7e535cf8` |
+| Obsidian | Obsidian integration owner | `21820e9fb06306960187cd5853c8b5da45bdcd55` | `8929f22f2753e027d2ca0af4c135b18edd8c7fe3` |
+| Courses | Course-reference scope/order owner | `74174dc698a2a7c7d0ee09d80ea39a867d02fe62` | `83766ad879a26241d5b79a9dbd544f3dd4fdb6a3` |
 
-Applications separately retains Ingestion commit
-`be60640bec4fe15cc88b24161545eb1027ffbd2e` (tree
-`d386a1744f79463fd7cd0b3087ee5fc361e0f7d5`) as exact
-extraction/document-package **source-lineage metadata**. It is an ancestor of
-the runtime Ingestion pin, and both commits have the identical PDF subtree
-`49fa8cc975035e90c6b3ce2a2c032a464e66e684`. The lineage commit is not the API
-runtime checkout.
+The consolidated References workspace is one atomic source revision:
 
-The runtime core commit predates the public catalog files. CI therefore keeps
-that approved runtime checkout unchanged and uses a second sparse, read-only
-checkout at the previously reviewed catalog-bearing commit solely for the public
-catalog smoke test. The catalog checkout is not an API dependency or runtime
-source.
+- `projectkoios-references` uses the repository root;
+- `projectkoios-ingestion` uses `packages/ingestion`;
+- `projectkoios-search` uses `packages/search`;
+- `projectkoios-integration-pybtex` uses `python/distributions/pybtex`;
+- the isolated semantic-document API uses `projectkoios-rendering` from
+  `python/distributions/rendering`.
 
-The organizer runtime remains pinned to commit
-`e531cff8f65422d9c0cfab5aaa903c1ebdd778c0` (tree
-`84b9182d5fffc594bae6520de49e77ee7e535cf8`). A checkout or exact identity
-mismatch fails before dependency synchronization.
+Both locks use the same core and References revisions. Neither selects the
+historical standalone Ingestion or Search repository. The root wheel smoke
+supplies Pybtex integration explicitly because source mappings do not propagate
+through package dependencies.
+
+Applications revision `c57124f` retires its unsupported citation-document
+custody/processing stack while retaining the current equation and transcript
+owner contracts. Its compact sorted UTF-8 artifact codec remains an
+Applications-owned wire contract and is verified there with exact golden bytes
+and SHA-256 evidence. The API therefore retains the owner-neutral
+citation-document HTTP protocol but no longer carries the retired
+Applications-specific adapter.
+
+## Policy and claim boundaries
+
+Materially changed Python code and tests follow the authoritative policies in:
+
+- `projectkoios/specs/json/policy/python/code.json`; and
+- `projectkoios/specs/json/policy/python/testing.json`.
+
+Their Markdown renderings are generated documentation, not independent policy
+sources. Policy adoption is incremental; CI does not require unrelated legacy
+modules to be rewritten solely for naming or style taxonomy.
 
 The job has read-only repository permission, disables checkout credential
-persistence, does not upload artifacts, and cancels an obsolete run for the same
-pull request or branch. A failed task stops later tasks through normal GitHub
-Actions behavior.
+persistence, uploads no artifacts, and cancels obsolete runs for the same pull
+request or branch. A failed task stops later tasks through normal GitHub Actions
+behavior.
 
-The selected Applications `[pdf-corpus]` capability and API development extra
-resolve without a simulations or Physkit package record. Dependency sources are
-not inherited from sibling packages, so the API maps core and runtime Ingestion
-to their exact compatible Git revisions. Courses and References are likewise
-mapped to immutable Git revisions and checked out for exact source/type
-verification; Applications remains checked out at its reviewed source. Updating
-any revision remains a reviewed compatibility change.
-
-These tasks produce technical verification only. They do not authorize a commit,
-push, pull request, merge, deployment, publication, release, or architecture
-decision. GitHub remains authoritative for workflow run and pull-request status;
-the repository does not copy mutable run state.
+These tasks establish bounded software-verification evidence only. They do not
+authorize or establish merge, deployment, authentication, live-scope
+verification, v1 cutover, publication, scientific correctness, or human
+acceptance.

@@ -464,7 +464,7 @@ wheels = [
 [[package]]
 name = "projectkoios"
 version = "0.2.1"
-source = { git = "https://github.com/eragasa/projectkoios.git?rev=3ed348bb2dfd06ed5795ee2da836844007410035#3ed348bb2dfd06ed5795ee2da836844007410035" }
+source = { git = "https://github.com/eragasa/projectkoios.git?rev=44c809723a1e073970b9698a4d998e9c62901f6a#44c809723a1e073970b9698a4d998e9c62901f6a" }
 dependencies = [
     { name = "jsonschema" },
 ]
@@ -472,7 +472,7 @@ dependencies = [
 [[package]]
 name = "projectkoios-rendering"
 version = "0.1.0"
-source = { git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=packages%2Frendering&rev=b2892fb5347696ff24586456c19f4b17315fac49#b2892fb5347696ff24586456c19f4b17315fac49" }
+source = { git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=python%2Fdistributions%2Frendering&rev=c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" }
 dependencies = [
     { name = "projectkoios" },
 ]
@@ -501,8 +501,8 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.141,<1" },
     { name = "httpx2", marker = "extra == 'dev'", specifier = ">=2.13,<3" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=2.3,<3" },
-    { name = "projectkoios", git = "https://github.com/eragasa/projectkoios.git?rev=3ed348bb2dfd06ed5795ee2da836844007410035" },
-    { name = "projectkoios-rendering", git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=packages%2Frendering&rev=b2892fb5347696ff24586456c19f4b17315fac49" },
+    { name = "projectkoios", git = "https://github.com/eragasa/projectkoios.git?rev=44c809723a1e073970b9698a4d998e9c62901f6a" },
+    { name = "projectkoios-rendering", git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=python%2Fdistributions%2Frendering&rev=c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.1,<10" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.16,<1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54,<1" },

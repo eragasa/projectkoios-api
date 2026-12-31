@@ -16,59 +16,59 @@ from projectkoios.api.project_reference_intake import (
     ProjectReferenceIntakePdfTooLarge,
     ProjectReferenceIntakeUnavailable,
 )
-from projectkoios.references.adapters.bibliography import (
-    pybtex_metadata_reader,
-)
-from projectkoios.references.adapters.filesystem import (
-    sha256_pdf_object_store,
-)
+from projectkoios.references.adapters.filesystem import local_pdf_object_store
 from projectkoios.references.adapters.sql.sqlite import (
     document_reference_store,
 )
-from projectkoios.references.document_reference.bibliography.metadata.errors import (  # noqa: E501
+from projectkoios.references.document.reference.bibliography.metadata import (
+    bibtex,
+)
+from projectkoios.references.document.reference.bibliography.metadata.error import (  # noqa: E501
     BibliographyMetadataError,
 )
-from projectkoios.references.document_reference.bindings.explicit.action import (  # noqa: E501
+from projectkoios.references.document.reference.bindings.explicit.action import (  # noqa: E501
     BindPdfToReference,
 )
-from projectkoios.references.document_reference.collections.errors import (
+from projectkoios.references.document.reference.collections.errors import (
     UnknownCollection,
     UnknownReference,
 )
-from projectkoios.references.document_reference.collections.missing.action import (  # noqa: E501
+from projectkoios.references.document.reference.collections.missing.action import (  # noqa: E501
     ListMissingPdfReferences,
 )
-from projectkoios.references.document_reference.collections.missing.request import (  # noqa: E501
+from projectkoios.references.document.reference.collections.missing.request import (  # noqa: E501
     ListMissingPdfReferencesRequest,
 )
-from projectkoios.references.document_reference.documents.errors import (
+from projectkoios.references.document.reference.documents.errors import (
     DocumentContentConflict,
     UnknownDocument,
 )
-from projectkoios.references.document_reference.documents.receipt.action import (  # noqa: E501
+from projectkoios.references.document.reference.documents.receipt.action import (  # noqa: E501
     ReceivePdf,
 )
-from projectkoios.references.document_reference.documents.receipt.disposition import (  # noqa: E501
+from projectkoios.references.document.reference.documents.receipt.disposition import (  # noqa: E501
     PdfReceiptDisposition,
 )
-from projectkoios.references.document_reference.documents.receipt.errors import (  # noqa: E501
+from projectkoios.references.document.reference.documents.receipt.errors import (  # noqa: E501
     InvalidPdfUpload,
     PdfUploadTooLarge,
 )
-from projectkoios.references.document_reference.errors import (
+from projectkoios.references.document.reference.errors import (
     DocumentReferenceStoreError,
 )
-from projectkoios.references.document_reference.intake.action import (
+from projectkoios.references.document.reference.intake.action import (
     ProvideReferencePdf,
 )
-from projectkoios.references.document_reference.intake.request import (
+from projectkoios.references.document.reference.intake.request import (
     ProvideReferencePdfRequest,
 )
-from projectkoios.references.document_reference.intake.status import (
+from projectkoios.references.document.reference.intake.status import (
     ReferencePdfProvisionStatus,
 )
-from projectkoios.references.path_safety.preflight import RootStorageClass
-from projectkoios.references.path_safety.root import AuthorizedRoot
+from projectkoios.references.filesystem.root.capability import AuthorizedRoot
+from projectkoios.references.filesystem.root.preflight.storage import (
+    RootStorageClass,
+)
 
 _COLLECTION_ID = "ksdft2effmass"
 
@@ -89,13 +89,13 @@ class ConfiguredProjectReferenceIntakeOwner:
     ) -> None:
         try:
             database_capability = AuthorizedRoot.create(
-                database_root.expanduser(),
+                path=database_root.expanduser(),
                 label="document/reference database root",
                 root_alias="document-reference-database",
                 storage_class=RootStorageClass.LOCAL,
             )
             object_capability = AuthorizedRoot.create(
-                object_root.expanduser(),
+                path=object_root.expanduser(),
                 label="reference PDF object root",
                 root_alias="reference-pdf-objects",
                 storage_class=RootStorageClass.LOCAL,
@@ -103,11 +103,9 @@ class ConfiguredProjectReferenceIntakeOwner:
             repository = document_reference_store.SqliteDocumentReferenceStore(
                 database_root=database_capability,
                 database_name=database_name,
-                metadata_reader=(
-                    pybtex_metadata_reader.PybtexBibliographyMetadataReader()
-                ),
+                metadata_builder=bibtex.BibtexReferenceDisplayMetadataBuilder(),
             )
-            objects = sha256_pdf_object_store.Sha256PdfObjectStore(
+            objects = local_pdf_object_store.LocalPdfObjectStore(
                 root=object_capability,
                 max_pdf_bytes=max_pdf_bytes,
             )

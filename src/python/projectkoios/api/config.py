@@ -18,6 +18,7 @@ from projectkoios.references.courses.runtime.configuration import (
 _RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _DATABASE_LEAF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}\.sqlite3$")
 _CONTENT_ID = re.compile(r"^[a-z][a-z0-9.-]*:sha256:[0-9a-f]{64}$")
+_CROSSREF_MAILTO = re.compile(r"^[^@\s]+@[^@\s]+$")
 
 
 class DeploymentProfile(StrEnum):
@@ -157,6 +158,40 @@ class CourseReferenceAuthorityConfiguration:
 
 
 @dataclass(frozen=True)
+class ConsumerReferenceResolutionConfiguration:
+    database_root: Path | None = field(
+        default_factory=lambda: _configured_optional_root(
+            "KOIOS_REFERENCE_RESOLUTION_DATABASE_ROOT"
+        )
+    )
+    database_name: str = field(
+        default_factory=lambda: os.environ.get(
+            "KOIOS_REFERENCE_RESOLUTION_DATABASE_NAME",
+            "consumer-reference-resolution.sqlite3",
+        )
+    )
+    crossref_mailto: str | None = field(
+        default_factory=lambda: _configured_crossref_mailto(),
+        repr=False,
+        compare=False,
+    )
+    openalex_api_key: str | None = field(
+        default_factory=lambda: _configured_openalex_api_key(),
+        repr=False,
+        compare=False,
+    )
+
+    def __post_init__(self) -> None:
+        if _DATABASE_LEAF.fullmatch(self.database_name) is None:
+            raise ValueError(
+                "consumer reference resolution database name must be a "
+                "bounded .sqlite3 leaf"
+            )
+        _validate_crossref_mailto(self.crossref_mailto)
+        _validate_openalex_api_key(self.openalex_api_key)
+
+
+@dataclass(frozen=True)
 class PublicationConfiguration:
     catalog_path: Path | None = field(
         default_factory=lambda: _configured_publication_catalog()
@@ -213,6 +248,9 @@ class ProjectKoiosAppConfiguration:
     course_reference_authority: CourseReferenceAuthorityConfiguration | None = (
         None
     )
+    consumer_reference_resolution: ConsumerReferenceResolutionConfiguration = (
+        field(default_factory=ConsumerReferenceResolutionConfiguration)
+    )
     publications: PublicationConfiguration = field(
         default_factory=PublicationConfiguration
     )
@@ -229,6 +267,57 @@ def _configured_deployment_profile() -> DeploymentProfile:
         raise ValueError(
             f"KOIOS_DEPLOYMENT_PROFILE must be one of: {choices}"
         ) from error
+
+
+def _configured_crossref_mailto() -> str | None:
+    mailto = os.environ.get("KOIOS_CROSSREF_MAILTO")
+    if mailto is None:
+        return None
+    _validate_crossref_mailto(mailto)
+    return mailto
+
+
+def _validate_crossref_mailto(mailto: str | None) -> None:
+    if mailto is None:
+        return
+    if (
+        type(mailto) is not str
+        or not 3 <= len(mailto) <= 320
+        or not mailto.isascii()
+        or mailto != mailto.strip()
+        or _CROSSREF_MAILTO.fullmatch(mailto) is None
+        or any(
+            ord(character) < 33 or ord(character) == 127 for character in mailto
+        )
+    ):
+        raise ValueError(
+            "KOIOS_CROSSREF_MAILTO must be a bounded email address"
+        )
+
+
+def _configured_openalex_api_key() -> str | None:
+    api_key = os.environ.get("KOIOS_OPENALEX_API_KEY")
+    if api_key is None:
+        return None
+    _validate_openalex_api_key(api_key)
+    return api_key
+
+
+def _validate_openalex_api_key(api_key: str | None) -> None:
+    if api_key is None:
+        return
+    if (
+        type(api_key) is not str
+        or not 1 <= len(api_key) <= 4_096
+        or api_key != api_key.strip()
+        or any(
+            ord(character) < 33 or ord(character) == 127
+            for character in api_key
+        )
+    ):
+        raise ValueError(
+            "KOIOS_OPENALEX_API_KEY must be a bounded non-whitespace value"
+        )
 
 
 def _configured_pizzi2020_equation_review() -> (
