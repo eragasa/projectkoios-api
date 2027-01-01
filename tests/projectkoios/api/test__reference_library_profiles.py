@@ -32,6 +32,8 @@ class _Library:
         Required scope for this client; a wrong scope fails the test.
     eligibility
         Independent publication decision returned for both reads.
+    review_status
+        Presence of review evidence, independent of publication and access.
     searchable_pages
         Owner count within the eleven indexed pages, or a malformed value.
     echoed_query, total_hits, next_offset
@@ -44,6 +46,9 @@ class _Library:
 
     audience: library.ReferenceCatalogScope
     eligibility: models.ReferencePublicationEligibility
+    review_status: models.ReferenceReviewStatus = (
+        models.ReferenceReviewStatus.NOT_ESTABLISHED
+    )
     searchable_pages: int = 9
     echoed_query: str = "example"
     total_hits: int = 1
@@ -96,7 +101,7 @@ class _Library:
             collection_label="Catalog",
             source_asset_count=1,
             source_status=models.ReferenceSourceStatus.OBSERVED_SOURCE_COPY,
-            review_status=models.ReferenceReviewStatus.NOT_ESTABLISHED,
+            review_status=self.review_status,
             catalog_status=models.ReferenceCatalogStatus.CATALOGED,
             identity_status=models.ReferenceIdentityStatus.UNACCEPTED_CANDIDATE,
             citekey_status=models.ReferenceCitekeyStatus.PROPOSED_NONCANONICAL,
@@ -215,8 +220,15 @@ class TestReferenceLibraryProfiles:
         assert client.get(url="/api/references/doc-01").status_code == 404
         assert not (tmp_path / "absent.sqlite3").exists()
 
+    @pytest.mark.parametrize(
+        "status",
+        [
+            pytest.param("not-established", id="no-review-evidence"),
+            pytest.param("recorded", id="review-evidence-present"),
+        ],
+    )
     def test__reference_library__public_projection(
-        self, *, monkeypatch: pytest.MonkeyPatch
+        self, *, monkeypatch: pytest.MonkeyPatch, status: str
     ) -> None:
         """An eligible title cannot publish CONTROL links or index coverage.
 
@@ -225,11 +237,14 @@ class TestReferenceLibraryProfiles:
         monkeypatch
             Supply invalid private settings for this test only; constructing
             a public app must not depend on a private processing store.
+        status
+            Expected wire status for an independently eligible record.
         """
         monkeypatch.setenv(name="KOIOS_REFERENCE_CORPUS_ROOT", value="")
         provider: _Library = _Library(
             audience=library.ReferenceCatalogScope.PUBLIC,
             eligibility=models.ReferencePublicationEligibility.ELIGIBLE,
+            review_status=models.ReferenceReviewStatus(value=status),
         )
         client: testclient.TestClient = testclient.TestClient(
             app=application.ProjectKoiosApp.create_app(
@@ -245,6 +260,7 @@ class TestReferenceLibraryProfiles:
         assert listing.status_code == detail.status_code == 200
         assert listing.json()["total_documents"] == 1
         for entry in (listing.json()["documents"][0], detail.json()):
+            assert entry["review_status"] == status
             assert entry["publication_eligibility"] == "eligible"
             assert entry["detail_href"] == "/api/references/doc-01"
             assert entry["search_status"] == "excluded"
@@ -271,8 +287,15 @@ class TestReferenceLibraryProfiles:
             pytest.param("/api/references/doc-01", id="detail"),
         ],
     )
+    @pytest.mark.parametrize(
+        "status",
+        [
+            pytest.param("not-established", id="no-review-evidence"),
+            pytest.param("recorded", id="review-evidence-present"),
+        ],
+    )
     def test__reference_library__public_rejects_unadmitted_records(
-        self, *, url: str
+        self, *, url: str, status: str
     ) -> None:
         """Require a sanitized failure for an owner returning a candidate.
 
@@ -280,6 +303,8 @@ class TestReferenceLibraryProfiles:
         ----------
         url
             Public read to exercise with a nonempty, ineligible projection.
+        status
+            Neither absence nor presence of review establishes eligibility.
         """
         client: testclient.TestClient = testclient.TestClient(
             app=application.ProjectKoiosApp.create_app(
@@ -289,6 +314,7 @@ class TestReferenceLibraryProfiles:
                 reference_catalog=_Library(
                     audience=library.ReferenceCatalogScope.PUBLIC,
                     eligibility=models.ReferencePublicationEligibility.NOT_ESTABLISHED,
+                    review_status=models.ReferenceReviewStatus(value=status),
                 ),
             )
         )

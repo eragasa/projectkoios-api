@@ -36,9 +36,10 @@ class ReferenceSourceStatus(enum.StrEnum):
 
 
 class ReferenceReviewStatus(enum.StrEnum):
-    """Report only review evidence supported by this catalog projection."""
+    """Report current technical or human review evidence, not approval."""
 
     NOT_ESTABLISHED = "not-established"
+    RECORDED = "recorded"
 
 
 class ReferenceCatalogStatus(enum.StrEnum):
