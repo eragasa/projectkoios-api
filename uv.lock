@@ -484,11 +484,11 @@ requires-dist = [
     { name = "projectkoios-agent", editable = "../projectkoios-agent" },
     { name = "projectkoios-applications", extras = ["pdf-corpus"], marker = "extra == 'equation-review-control'", git = "https://github.com/eragasa/projectkoios-applications.git?rev=c57124fc2063486bb846c4c2205235d63fb1bc57" },
     { name = "projectkoios-courses", git = "https://github.com/eragasa/projectkoios-courses.git?rev=74174dc698a2a7c7d0ee09d80ea39a867d02fe62" },
-    { name = "projectkoios-ingestion", extras = ["pdf"], marker = "extra == 'dev'", git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=packages%2Fingestion&rev=c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" },
-    { name = "projectkoios-integration-pybtex", git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=python%2Fdistributions%2Fpybtex&rev=c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" },
+    { name = "projectkoios-ingestion", extras = ["pdf"], marker = "extra == 'dev'", git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=packages%2Fingestion&rev=5df27a6b7953f331c1c115fad1887cb889f425cd" },
+    { name = "projectkoios-integration-pybtex", git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=python%2Fdistributions%2Fpybtex&rev=5df27a6b7953f331c1c115fad1887cb889f425cd" },
     { name = "projectkoios-obsidian", editable = "../projectkoios-obsidian" },
-    { name = "projectkoios-references", git = "https://github.com/eragasa/projectkoios-references.git?rev=c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" },
-    { name = "projectkoios-search", git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=packages%2Fsearch&rev=c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" },
+    { name = "projectkoios-references", git = "https://github.com/eragasa/projectkoios-references.git?rev=5df27a6b7953f331c1c115fad1887cb889f425cd" },
+    { name = "projectkoios-search", git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=packages%2Fsearch&rev=5df27a6b7953f331c1c115fad1887cb889f425cd" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "python-multipart", specifier = ">=0.0.20" },
@@ -516,7 +516,7 @@ source = { git = "https://github.com/eragasa/projectkoios-courses.git?rev=74174d
 [[package]]
 name = "projectkoios-ingestion"
 version = "0.0.0"
-source = { git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=packages%2Fingestion&rev=c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" }
+source = { git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=packages%2Fingestion&rev=5df27a6b7953f331c1c115fad1887cb889f425cd#5df27a6b7953f331c1c115fad1887cb889f425cd" }
 dependencies = [
     { name = "projectkoios" },
 ]
@@ -529,7 +529,7 @@ pdf = [
 [[package]]
 name = "projectkoios-integration-pybtex"
 version = "0.0.0"
-source = { git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=python%2Fdistributions%2Fpybtex&rev=c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" }
+source = { git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=python%2Fdistributions%2Fpybtex&rev=5df27a6b7953f331c1c115fad1887cb889f425cd#5df27a6b7953f331c1c115fad1887cb889f425cd" }
 dependencies = [
     { name = "projectkoios" },
     { name = "pybtex" },
@@ -551,7 +551,7 @@ provides-extras = ["dev"]
 [[package]]
 name = "projectkoios-references"
 version = "0.0.0"
-source = { git = "https://github.com/eragasa/projectkoios-references.git?rev=c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" }
+source = { git = "https://github.com/eragasa/projectkoios-references.git?rev=5df27a6b7953f331c1c115fad1887cb889f425cd#5df27a6b7953f331c1c115fad1887cb889f425cd" }
 dependencies = [
     { name = "projectkoios" },
     { name = "projectkoios-integration-pybtex" },
@@ -560,7 +560,7 @@ dependencies = [
 [[package]]
 name = "projectkoios-search"
 version = "0.0.0"
-source = { git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=packages%2Fsearch&rev=c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" }
+source = { git = "https://github.com/eragasa/projectkoios-references.git?subdirectory=packages%2Fsearch&rev=5df27a6b7953f331c1c115fad1887cb889f425cd#5df27a6b7953f331c1c115fad1887cb889f425cd" }
 dependencies = [
     { name = "projectkoios" },
     { name = "projectkoios-ingestion" },

@@ -1,0 +1,223 @@
+{
+  "corpus/14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad/source.json": {
+    "source_byte_size": 15,
+    "source_relative_path": "textbooks/example.pdf",
+    "source_sha256": "14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad"
+  },
+  "corpus/14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad/transcript.json": {
+    "source_sha256": "14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad",
+    "pages": [
+      {
+        "page_id": "page-1",
+        "physical_page_number": 1,
+        "printed_page_label": "i",
+        "text": "native first page"
+      },
+      {
+        "page_id": "page-2",
+        "physical_page_number": 2,
+        "printed_page_label": "ii",
+        "text": "ordinary page"
+      },
+      {
+        "page_id": "page-3",
+        "physical_page_number": 3,
+        "printed_page_label": "1",
+        "text": "native third page"
+      }
+    ]
+  },
+  "multimodal/example/chunks/chunk-001/equation-enrichment/index.json": {
+    "records": [
+      {
+        "assembly_id": "equation-assembly:auxiliary-owner",
+        "tier": "auxiliary",
+        "page_index": 2
+      },
+      {
+        "assembly_id": "equation-assembly:primary-owner",
+        "candidate_ids": [
+          "equation-candidate:primary-owner"
+        ],
+        "tier": "primary",
+        "page_index": 2,
+        "latex_proposal": "E = mc^2",
+        "rendered_region_sha256": "8ac4f2dc1355b0bbcd706f1f20cccf76784391d4897e11720447f52ecf866f35"
+      },
+      {
+        "assembly_id": "equation-assembly:rejected-owner",
+        "tier": "rejected",
+        "page_index": 2
+      }
+    ]
+  },
+  "multimodal/example/chunks/chunk-001/equation-enrichment/recognition.json": {
+    "proposals": [
+      {
+        "assembly_id": "equation-assembly:primary-owner",
+        "status": "proposed"
+      },
+      {
+        "assembly_id": "equation-assembly:auxiliary-owner",
+        "status": "not_requested"
+      },
+      {
+        "assembly_id": "equation-assembly:rejected-owner",
+        "status": "failed"
+      }
+    ]
+  },
+  "multimodal/example/enriched-transcript.json": {
+    "schema_version": 1,
+    "status": "automated_unreviewed",
+    "composition_policy": "page_ordered_baseline_text_plus_owner_structured_items_primary_equations_and_deterministic_figure_artifacts",
+    "page_count": 3,
+    "equation_counts": {
+      "primary": 1,
+      "auxiliary": 1,
+      "rejected": 1,
+      "failed": 1,
+      "not_requested": 1
+    },
+    "figure_counts": {
+      "detected": 1,
+      "with_associations": 1,
+      "with_captions": 1,
+      "without_captions": 0
+    },
+    "pages": [
+      {
+        "page_number": 1,
+        "printed_page_label": "i",
+        "composed_text": "composed first page",
+        "composed_text_source": "native",
+        "equations": [],
+        "figures": [
+          {
+            "png_path": "chunks/chunk-001/figures/figure-001/candidate.png",
+            "caption_status": "associated",
+            "associations": [
+              {
+                "role": "caption",
+                "text": "Figure 1 A bounded example.",
+                "component_id": null
+              },
+              {
+                "role": "subfigure_label",
+                "text": "(a)",
+                "component_id": "private-owner-component"
+              }
+            ],
+            "owner_candidate": {
+              "candidate_id": "figure-candidate:owner",
+              "page_index": 0,
+              "evidence_status": "proposed",
+              "source_label": "Figure 1"
+            },
+            "owner_rendered_region": {
+              "page_index": 0,
+              "media_type": "image/png",
+              "content_sha256": "27fbd607b7c7bbd35ee7950463d03add058618162de5e28611b62f2cf56d4296"
+            }
+          }
+        ],
+        "structured_items": [
+          {
+            "source_object_id": "figure-candidate:owner",
+            "order_index": 2,
+            "page_index": 0
+          }
+        ]
+      },
+      {
+        "page_number": 2,
+        "printed_page_label": "ii",
+        "composed_text": "ordinary page",
+        "composed_text_source": "native",
+        "equations": [],
+        "figures": [],
+        "structured_items": []
+      },
+      {
+        "page_number": 3,
+        "printed_page_label": "1",
+        "composed_text": "composed third page",
+        "composed_text_source": "ollama",
+        "equations": [
+          {
+            "evidence_path": "chunks/chunk-001/equation-enrichment/assembly-002.png",
+            "owner_index_record": {
+              "assembly_id": "equation-assembly:primary-owner",
+              "candidate_ids": [
+                "equation-candidate:primary-owner"
+              ],
+              "tier": "primary",
+              "page_index": 2,
+              "latex_proposal": "E = mc^2",
+              "rendered_region_sha256": "8ac4f2dc1355b0bbcd706f1f20cccf76784391d4897e11720447f52ecf866f35"
+            }
+          }
+        ],
+        "figures": [],
+        "structured_items": [
+          {
+            "source_object_id": "equation-candidate:primary-owner",
+            "order_index": 7,
+            "page_index": 2
+          }
+        ]
+      }
+    ]
+  },
+  "multimodal/example/progress.json": {
+    "pages_total": 3,
+    "pages_detected": 3,
+    "phase": "complete",
+    "artifacts": {
+      "transcript": "enriched-transcript.json"
+    }
+  },
+  "resolution/objects/14/14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad/composed-transcript.json": {
+    "schema_version": 1,
+    "complete": true,
+    "source_sha256": "14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad",
+    "review_status": "automated_unreviewed",
+    "page_count": 3,
+    "pages": [
+      {
+        "page_index": 0,
+        "page_id": "page-1",
+        "printed_page_label": "i",
+        "chosen_source": "native",
+        "text": "composed first page",
+        "text_sha256": "08e68d82a6ac6ec2bea32a24b721a3499048ab24493d55669f2723c0272e9603",
+        "text_utf8_byte_length": 19
+      },
+      {
+        "page_index": 1,
+        "page_id": "page-2",
+        "printed_page_label": "ii",
+        "chosen_source": "native",
+        "text": "ordinary page",
+        "text_sha256": "436171630fe51cd437365e0b054c6e543f5f60b11faa57d582185109df400cee",
+        "text_utf8_byte_length": 13
+      },
+      {
+        "page_index": 2,
+        "page_id": "page-3",
+        "printed_page_label": "1",
+        "chosen_source": "ollama",
+        "text": "composed third page",
+        "text_sha256": "18aaed53090a14bdf87ad206be9cedd0efc59d99374e3d15b327ef958a1322a3",
+        "text_utf8_byte_length": 19
+      }
+    ]
+  },
+  "resolution/objects/14/14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad/pages/page-0001/composed.json": {
+    "source_sha256": "14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad",
+    "page_index": 0,
+    "page_id": "page-1",
+    "chosen_source": "native",
+    "composed_text": "composed first page"
+  }
+}

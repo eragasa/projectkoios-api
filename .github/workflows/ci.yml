@@ -103,15 +103,15 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: eragasa/projectkoios-references
-          ref: c67eff7b7daf73834c8a6bd03a0aa0e8269d8def
+          ref: 5df27a6b7953f331c1c115fad1887cb889f425cd
           path: projectkoios-references
           persist-credentials: false
 
       - name: GitHubTask 09c · Verify consolidated References owner
         working-directory: projectkoios-references
         run: |
-          test "$(git rev-parse HEAD)" = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def"
-          test "$(git rev-parse HEAD^{tree})" = "d56473de298cd2f61441a9c6f060aa844906754c"
+          test "$(git rev-parse HEAD)" = "5df27a6b7953f331c1c115fad1887cb889f425cd"
+          test "$(git rev-parse HEAD^{tree})" = "ef747f2da0a3bcf5a761971e28f7447a557ce8be"
 
       - name: GitHubTask 10 · Install locked Python toolchain
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
@@ -152,7 +152,7 @@ jobs:
         working-directory: projectkoios-api
         run: .venv/bin/python -m ruff check src/python tests tools
 
-      - name: GitHubTask 15 · Type-check API source
+      - name: GitHubTask 15 · Type-check API source and selected contract tests
         working-directory: projectkoios-api
         run: |
           .venv/bin/python -m mypy --strict \
@@ -160,7 +160,14 @@ jobs:
             tools/course_reference_architecture_mypy.py \
             tests/projectkoios/api/test__CourseReferenceArchitecture.py \
             tests/projectkoios/api/test__CourseReferenceAuthorityHttpActions.py \
-            tests/projectkoios/api/routers/test__create_course_reference_authority_router.py
+            tests/projectkoios/api/routers/test__create_course_reference_authority_router.py \
+            tests/projectkoios/api/test__CombinedOpenApi.py \
+            tests/projectkoios/api/conftest.py \
+            tests/projectkoios/api/test__owner_dependency_graph.py \
+            tests/projectkoios/api/reference_library/ \
+            tests/projectkoios/api/test__control_reference_library_composition.py \
+            tests/projectkoios/api/test__reference_library_profiles.py \
+            tests/projectkoios/api/routers/test__transcript_processing.py
 
       - name: GitHubTask 16 · Check generated OpenAPI
         working-directory: projectkoios-api
@@ -186,11 +193,11 @@ jobs:
             "projectkoios-agent @ git+https://github.com/eragasa/projectkoios-agent.git@e531cff8f65422d9c0cfab5aaa903c1ebdd778c0" \
             "projectkoios-applications[pdf-corpus] @ git+https://github.com/eragasa/projectkoios-applications.git@c57124fc2063486bb846c4c2205235d63fb1bc57" \
             "projectkoios-courses @ git+https://github.com/eragasa/projectkoios-courses.git@74174dc698a2a7c7d0ee09d80ea39a867d02fe62" \
-            "projectkoios-ingestion[pdf] @ git+https://github.com/eragasa/projectkoios-references.git@c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#subdirectory=packages/ingestion" \
-            "projectkoios-integration-pybtex @ git+https://github.com/eragasa/projectkoios-references.git@c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#subdirectory=python/distributions/pybtex" \
+            "projectkoios-ingestion[pdf] @ git+https://github.com/eragasa/projectkoios-references.git@5df27a6b7953f331c1c115fad1887cb889f425cd#subdirectory=packages/ingestion" \
+            "projectkoios-integration-pybtex @ git+https://github.com/eragasa/projectkoios-references.git@5df27a6b7953f331c1c115fad1887cb889f425cd#subdirectory=python/distributions/pybtex" \
             "projectkoios-obsidian @ git+https://github.com/eragasa/projectkoios-obsidian.git@21820e9fb06306960187cd5853c8b5da45bdcd55" \
-            "projectkoios-references @ git+https://github.com/eragasa/projectkoios-references.git@c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" \
-            "projectkoios-search @ git+https://github.com/eragasa/projectkoios-references.git@c67eff7b7daf73834c8a6bd03a0aa0e8269d8def#subdirectory=packages/search" \
+            "projectkoios-references @ git+https://github.com/eragasa/projectkoios-references.git@5df27a6b7953f331c1c115fad1887cb889f425cd" \
+            "projectkoios-search @ git+https://github.com/eragasa/projectkoios-references.git@5df27a6b7953f331c1c115fad1887cb889f425cd#subdirectory=packages/search" \
             dist/projectkoios_api-0.0.0-py3-none-any.whl
           cd "$RUNNER_TEMP"
           "$smoke/bin/python" - <<'PY'
@@ -226,12 +233,18 @@ jobs:
               ApplicationsTranscriptOwner,
           )
           from projectkoios.search.code_search_chunk import CodeSearchChunk
+          from projectkoios.search.reference_library import ControlReferenceLibrary
+          from projectkoios.api.control_reference_library import (
+              ControlReferenceLibraryAdapter,
+          )
 
           assert ApplicationsEquationReviewOwner
           assert ApplicationsTranscriptOwner
           assert ConfiguredProjectReferenceIntakeOwner
           assert create_consumer_reference_resolution_router
           assert CodeSearchChunk
+          assert ControlReferenceLibrary
+          assert ControlReferenceLibraryAdapter
           public = ProjectKoiosApp.create_app(
               ProjectKoiosAppConfiguration(
                   deployment_profile=DeploymentProfile.PUBLIC,
@@ -243,6 +256,8 @@ jobs:
               "/api/courses",
               "/api/projects",
               "/api/publications",
+              "/api/references",
+              "/api/references/{document_id}",
           }
           files = {
               str(file)

@@ -60,4 +60,4 @@ mypy_path = "src"
 
 [tool.uv.sources]
 projectkoios = { git = "https://github.com/eragasa/projectkoios.git", rev = "44c809723a1e073970b9698a4d998e9c62901f6a" }
-projectkoios-rendering = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def", subdirectory = "python/distributions/rendering" }
+projectkoios-rendering = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "5df27a6b7953f331c1c115fad1887cb889f425cd", subdirectory = "python/distributions/rendering" }

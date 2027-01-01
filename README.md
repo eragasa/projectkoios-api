@@ -9,8 +9,8 @@ Repository routing is documented in `projectkoios-bootstrap/maps/repositories.md
 The API has two explicit profiles selected with `KOIOS_DEPLOYMENT_PROFILE`:
 
 - `public` is the fail-closed default. It exposes core health and the public
-  course, project, and publication catalogs, but does not construct or register
-  search or control-review services.
+  course, project, publication and reference catalogs, but does not construct
+  or register search, processing or control-review services.
 - `control` exposes the public endpoints plus private operational endpoints. It is
   intended for one operator on loopback or a separately protected private network.
 
@@ -36,6 +36,81 @@ This service is isolated from the legacy API dependency environment. It does not
 Applications, Ingestion, Search, Simulations, or old References consumers, and it never
 reconstructs semantic content from transcript page text. The route remains control-only;
 public routing, publication, release, and deployment require separate authorization.
+
+## Reference catalog, page search and transcript processing
+
+`GET /api/references` and `GET /api/references/{document_id}` are registered
+in both profiles. The application chooses the audience; a request cannot
+select CONTROL. The public API requires explicit `eligible` publication status
+for every returned record and never projects an index reason, page coverage
+or private resource links from the provider. With no provider it returns an
+empty collection and `404` for detail. `PublicReferenceCatalog(reader=...)`
+adapts the pinned References `ReferenceDocumentReader` for injection through
+`ProjectKoiosApp.create_app(reference_catalog=...)`. That reader currently
+admits **no** public documents. No registry or store is discovered on disk.
+
+CONTROL can opt into one in-memory `projectkoios.search.reference_library.ControlReferenceLibrary`
+snapshot for both catalog reads and `GET /reference-search`. Supply the inputs
+at application startup, not through an HTTP request:
+
+```python
+from projectkoios.api.app import ProjectKoiosApp
+from projectkoios.api.config import DeploymentProfile, ProjectKoiosAppConfiguration
+from projectkoios.api.reference_library import ControlReferenceLibraryInputs
+
+app = ProjectKoiosApp.create_app(
+    configuration=ProjectKoiosAppConfiguration(
+        deployment_profile=DeploymentProfile.CONTROL,
+    ),
+    control_reference_library=ControlReferenceLibraryInputs(
+        reader=reader, crosswalk=trusted_crosswalk, index=indexed_projections,
+    ),
+)
+```
+
+`reader` is an authorized `ReferenceDocumentReader`. The independent, trusted
+`LibraryCrosswalk` must bind its complete registry ID and every document ID
+and filename to indexed, pending or excluded status. Only indexed rows have
+unique projection result pins. Supply a tuple of `IndexedProjection` records
+with matching keys and fresh `PageProjectionChunkingRequest` evidence for
+exactly those pins. Never infer admission from the index, filenames or queue
+order. `()` declares no indexed rows; `None` means missing evidence. Rebuild
+the application to replace the snapshot. PUBLIC ignores these CONTROL inputs.
+
+Existing `reference_catalog` and `reference_search` ports remain available
+instead of the snapshot; mixing them with it in CONTROL is a startup error.
+No provider or missing storage/admission inputs return `503`. Inconsistent
+evidence or unrepresentable owner statuses fail the whole snapshot with `502`;
+unknown documents return `404` after admission. Invalid queries return `422`
+(1–256 characters, 1–16 terms, limit 1–50, offset 0–1000). No store discovery
+or generic search fallback runs. The snapshot adapter always withholds PDF,
+transcript and reader links: search evidence does not independently verify
+a selected processing run, matching ID and basename, or file availability.
+The combined OpenAPI document describes HTTP contracts, not backend readiness.
+
+Only CONTROL constructs the read-only `/transcript-processing` routes. Set
+`KOIOS_REFERENCE_CORPUS_ROOT` and `KOIOS_REFERENCE_PAGE_RESOLUTION_ROOT` for
+one selected corpus and queue. Missing required inputs return `503`. Read
+`/runs/active` for short run-scoped document IDs. Under `/documents/{document_id}`,
+`/source` serves the selected PDF, `/pages/{physical_page}/evidence` reads
+queued page evidence, and `/transcript` and `/transcript/pages/{physical_page}`
+read completed pages. `KOIOS_REFERENCE_MULTIMODAL_ROOT` optionally enables
+page-scoped `/equations/{equation_id}/image` and `/figures/{figure_id}/image`
+under the transcript page. Images require matching owner digests. These
+routes neither start processing nor authorize publication.
+
+The legacy queue records page updates, not a run ID or creation time. Its
+`started_at_utc` is an estimate from the earliest remaining page update;
+`run_id` is a display label derived from that estimate. Both can change
+within the same selection, as can elapsed time. Do not persist or join on
+this label. Stable run identity requires an authoritative owner contract.
+
+The API verifies the complete PDF against the selected SHA-256 before serving
+any range. Allow request-local temporary space for a verified copy (up to
+1 GB per concurrent source request). Transcript reads reconcile the whole
+page sequence against document size and queued evidence before filtering.
+Optional enrichment is withheld on failed phases. A malformed projection
+returns a fixed `502`, not a partial result or owner diagnostics.
 
 ## Public course catalog
 

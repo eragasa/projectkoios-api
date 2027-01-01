@@ -1,7 +1,12 @@
+"""Compose the public and operator applications without starting a server."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import projectkoios.api.config as config
+import projectkoios.api.reference_library as library
+import projectkoios.api.routers.reference_library as library_routes
 from fastapi import FastAPI
 from projectkoios.agent.organizer import OrganizerCatalog
 from projectkoios.api.citation_documents import (
@@ -80,6 +85,16 @@ if TYPE_CHECKING:
 
 
 class ProjectKoiosApp:
+    """Bind one deployment profile and its explicit HTTP providers.
+
+    Attributes
+    ----------
+    app
+        FastAPI application. A public instance never registers CONTROL routes.
+    configuration
+        Startup choices, not request-controlled authorization.
+    """
+
     def __init__(
         self,
         configuration: ProjectKoiosAppConfiguration | None = None,
@@ -94,8 +109,41 @@ class ProjectKoiosApp:
             CourseReferenceAuthorityHttpActionsCreateResult | None
         ) = None,
         consumer_reference_resolver: ConsumerReferenceResolver | None = None,
+        *,
+        reference_catalog: library.ReferenceCatalogProvider | None = None,
+        reference_search: library.ReferenceSearchProvider | None = None,
+        control_reference_library: library.ControlReferenceLibraryInputs
+        | None = None,
     ) -> None:
-        self.configuration = configuration or ProjectKoiosAppConfiguration()
+        """Construct the profile once, before accepting any request.
+
+        Parameters
+        ----------
+        configuration
+            Deployment settings; the default profile is PUBLIC.
+        services, github_tasks, organizer
+            Runtime, task and organizer ports for CONTROL only.
+        transcript_reviews, transcripts, citation_documents
+            Optional document and review owners.
+        project_reference_intake, course_reference_authority
+            Separate receipt and course action ports.
+        consumer_reference_resolver
+            CONTROL-only candidate resolver, not a publication decision.
+        reference_catalog, reference_search
+            Audience-aware library and private page index. Missing providers
+            must not trigger backend discovery or expose unreviewed records.
+        control_reference_library
+            Optional CONTROL snapshot instead of separate library ports.
+            PUBLIC neither constructs the provider nor inspects its inputs.
+
+        Raises
+        ------
+        ValueError
+            CONTROL requested both a snapshot and separate library ports.
+        """
+        self.configuration: ProjectKoiosAppConfiguration = (
+            configuration or ProjectKoiosAppConfiguration()
+        )
         self.courses = PublicCourseRepository(
             self.configuration.courses.catalog_path
         )
@@ -105,7 +153,7 @@ class ProjectKoiosApp:
         self.projects = PublicProjectRepository(
             self.configuration.projects.catalog_path
         )
-        control_profile = (
+        control_profile: bool = (
             self.configuration.deployment_profile is DeploymentProfile.CONTROL
         )
         project_reference_intake_provider = project_reference_intake
@@ -146,7 +194,34 @@ class ProjectKoiosApp:
         self.app.include_router(create_projects_router(self.projects))
         self.app.include_router(create_publications_router(self.publications))
 
-        if self.configuration.deployment_profile is DeploymentProfile.CONTROL:
+        if control_profile and control_reference_library is not None:
+            if reference_catalog is not None or reference_search is not None:
+                raise ValueError("choose one CONTROL reference library source")
+            import projectkoios.api.control_reference_library as control_library
+
+            # Never mix one registry's catalog with another snapshot's hits.
+            adapter: control_library.ControlReferenceLibraryAdapter = (
+                control_library.ControlReferenceLibraryAdapter(
+                    inputs=control_reference_library
+                )
+            )
+            reference_catalog = adapter
+            reference_search = adapter
+        if reference_catalog is None:
+            reference_catalog = library.UnavailableReferenceLibraryProvider()
+        self.app.include_router(
+            router=library_routes.create_reference_catalog_router(
+                provider=reference_catalog,
+                scope=(
+                    library.ReferenceCatalogScope.CONTROL
+                    if control_profile
+                    else library.ReferenceCatalogScope.PUBLIC
+                ),
+            )
+        )
+
+        if control_profile:
+            self._register_reference_control_routes(search=reference_search)
             authority_actions = course_reference_authority
             authority_configuration = (
                 self.configuration.course_reference_authority
@@ -224,19 +299,50 @@ class ProjectKoiosApp:
                     repository=snapshot_store,
                 )
             self._register_control_routes(
-                services,
-                github_tasks,
-                organizer,
-                transcript_reviews,
-                transcripts,
-                citation_documents,
-                project_reference_intake_provider,
-                authority_actions,
-                reference_resolver,
+                services=services,
+                github_tasks=github_tasks,
+                organizer=organizer,
+                transcript_reviews=transcript_reviews,
+                transcripts=transcripts,
+                citation_documents=citation_documents,
+                project_reference_intake=project_reference_intake_provider,
+                course_reference_authority=authority_actions,
+                consumer_reference_resolver=reference_resolver,
             )
+
+    def _register_reference_control_routes(
+        self, *, search: library.ReferenceSearchProvider | None
+    ) -> None:
+        """Keep page search and processing resources out of public builds.
+
+        Parameters
+        ----------
+        search
+            Owner-backed page search, not the general search service.
+            Missing configuration must never trigger discovery.
+        """
+        import projectkoios.api.routers.transcript_processing as routes
+        import projectkoios.api.transcript_processing as processing
+
+        if search is None:
+            search = library.UnavailableReferenceLibraryProvider()
+        self.app.include_router(
+            router=library_routes.create_reference_search_router(
+                provider=search
+            )
+        )
+        self.app.include_router(
+            router=routes.create_transcript_processing_router(
+                repository=processing.TranscriptProcessingRepository(
+                    configuration=self.configuration.reference_page_resolution
+                    or config.configured_reference_page_resolution()
+                )
+            )
+        )
 
     def _register_control_routes(
         self,
+        *,
         services: ProjectKoiosServices | None,
         github_tasks: GitHubTaskProvider | None,
         organizer: OrganizerProvider | None,
@@ -249,7 +355,22 @@ class ProjectKoiosApp:
         ),
         consumer_reference_resolver: ConsumerReferenceResolver | None,
     ) -> None:
-        control_services = services or create_services(self.configuration)
+        """Install operator capabilities only after selecting CONTROL.
+
+        Parameters
+        ----------
+        services, github_tasks, organizer
+            Runtime services and optional task and organizer providers.
+        transcript_reviews, transcripts, citation_documents
+            Review and reading ports, independent of live processing.
+        project_reference_intake, course_reference_authority
+            Owner-backed receipt and authority actions.
+        consumer_reference_resolver
+            Optional lookup interface without publication authority.
+        """
+        control_services: ProjectKoiosServices = services or create_services(
+            self.configuration
+        )
         citation_review = self.configuration.citation_review
         citation_reviews = CitationReviewRepository(
             citation_review.bundle_path,
@@ -355,8 +476,38 @@ class ProjectKoiosApp:
             CourseReferenceAuthorityHttpActionsCreateResult | None
         ) = None,
         consumer_reference_resolver: ConsumerReferenceResolver | None = None,
+        *,
+        reference_catalog: library.ReferenceCatalogProvider | None = None,
+        reference_search: library.ReferenceSearchProvider | None = None,
+        control_reference_library: library.ControlReferenceLibraryInputs
+        | None = None,
     ) -> FastAPI:
-        projectkoios_app = cls(
+        """Build an ASGI application with the same ports as the constructor.
+
+        Parameters
+        ----------
+        configuration
+            Fixed deployment profile and owner settings.
+        services, github_tasks, organizer
+            Optional operational services for CONTROL.
+        transcript_reviews, transcripts, citation_documents
+            Optional document and review providers.
+        project_reference_intake, course_reference_authority
+            Receipt and decision capabilities for CONTROL.
+        consumer_reference_resolver
+            Optional candidate lookup service.
+        reference_catalog, reference_search
+            Catalog for the deployment audience and CONTROL-only page search.
+        control_reference_library
+            Explicit CONTROL-only reader, crosswalk and projection inventory.
+            Do not combine with separate CONTROL library ports.
+
+        Returns
+        -------
+        FastAPI
+            Configured application without network listeners.
+        """
+        projectkoios_app: ProjectKoiosApp = cls(
             configuration=configuration,
             services=services,
             github_tasks=github_tasks,
@@ -367,5 +518,8 @@ class ProjectKoiosApp:
             project_reference_intake=project_reference_intake,
             course_reference_authority=course_reference_authority,
             consumer_reference_resolver=consumer_reference_resolver,
+            reference_catalog=reference_catalog,
+            reference_search=reference_search,
+            control_reference_library=control_reference_library,
         )
         return projectkoios_app.app

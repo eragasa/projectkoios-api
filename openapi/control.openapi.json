@@ -514,6 +514,37 @@
         "title": "Body_provide_reference_literature_review_references_post",
         "type": "object"
       },
+      "ChosenSourceCounts": {
+        "additionalProperties": false,
+        "description": "Count completed deficient pages by their selected text source.",
+        "properties": {
+          "native": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Native",
+            "type": "integer"
+          },
+          "ocr": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Ocr",
+            "type": "integer"
+          },
+          "ollama": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Ollama",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "native",
+          "ocr",
+          "ollama"
+        ],
+        "title": "ChosenSourceCounts",
+        "type": "object"
+      },
       "CitationBibliographyMembershipStatus": {
         "enum": [
           "defined",
@@ -2892,6 +2923,51 @@
           "decided_at"
         ],
         "title": "CurrentDecisionHeadResponse",
+        "type": "object"
+      },
+      "DeficientPageCounts": {
+        "additionalProperties": false,
+        "description": "Count queued pages by mutually exclusive processing state.",
+        "properties": {
+          "complete": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Complete",
+            "type": "integer"
+          },
+          "failed": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "pending": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Pending",
+            "type": "integer"
+          },
+          "running": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Running",
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "complete",
+          "running",
+          "failed",
+          "pending"
+        ],
+        "title": "DeficientPageCounts",
         "type": "object"
       },
       "DeterministicEquationEvidenceResponse": {
@@ -6313,6 +6389,388 @@
         "title": "ReferenceCandidateResponse",
         "type": "object"
       },
+      "ReferenceCatalogStatus": {
+        "description": "Describe membership in the selected reference catalog.",
+        "enum": [
+          "cataloged"
+        ],
+        "title": "ReferenceCatalogStatus",
+        "type": "string"
+      },
+      "ReferenceCitekeyStatus": {
+        "description": "Distinguish proposed keys from canonical citations.",
+        "enum": [
+          "proposed-noncanonical"
+        ],
+        "title": "ReferenceCitekeyStatus",
+        "type": "string"
+      },
+      "ReferenceIdentityStatus": {
+        "description": "Keep proposed references distinct from accepted identities.",
+        "enum": [
+          "unaccepted-candidate"
+        ],
+        "title": "ReferenceIdentityStatus",
+        "type": "string"
+      },
+      "ReferenceLibraryDocumentDetailResponse": {
+        "additionalProperties": false,
+        "description": "Add ordered bibliographic metadata to one visible document.",
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Authors",
+            "type": "array"
+          },
+          "catalog_status": {
+            "$ref": "#/components/schemas/ReferenceCatalogStatus"
+          },
+          "citekey_status": {
+            "$ref": "#/components/schemas/ReferenceCitekeyStatus"
+          },
+          "collection_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9._-]*$",
+            "title": "Collection Id",
+            "type": "string"
+          },
+          "collection_label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Collection Label",
+            "type": "string"
+          },
+          "detail_href": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^/api/references/doc-[0-9]{2,5}$",
+            "title": "Detail Href",
+            "type": "string"
+          },
+          "document_id": {
+            "maxLength": 9,
+            "minLength": 6,
+            "pattern": "^doc-[0-9]{2,5}$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "entry_type": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "title": "Entry Type",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "identity_status": {
+            "$ref": "#/components/schemas/ReferenceIdentityStatus"
+          },
+          "indexed_page_count": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Indexed Page Count",
+            "type": "integer"
+          },
+          "publication_eligibility": {
+            "$ref": "#/components/schemas/ReferencePublicationEligibility"
+          },
+          "reader_href": {
+            "anyOf": [
+              {
+                "pattern": "^/control/transcript-processing/doc-[0-9]{2,5}/transcript$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reader Href"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/ReferenceReviewStatus"
+          },
+          "search_status": {
+            "$ref": "#/components/schemas/ReferenceSearchStatus"
+          },
+          "search_status_reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Search Status Reason",
+            "type": "string"
+          },
+          "searchable_page_count": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Searchable Page Count",
+            "type": "integer"
+          },
+          "source_asset_count": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Source Asset Count",
+            "type": "integer"
+          },
+          "source_href": {
+            "anyOf": [
+              {
+                "pattern": "^/transcript-processing/documents/doc-[0-9]{2,5}/source$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Href"
+          },
+          "source_status": {
+            "$ref": "#/components/schemas/ReferenceSourceStatus"
+          },
+          "title": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "transcript_href": {
+            "anyOf": [
+              {
+                "pattern": "^/transcript-processing/documents/doc-[0-9]{2,5}/transcript$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Href"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "document_id",
+          "filename",
+          "title",
+          "collection_id",
+          "collection_label",
+          "source_asset_count",
+          "source_status",
+          "review_status",
+          "catalog_status",
+          "identity_status",
+          "citekey_status",
+          "publication_eligibility",
+          "search_status",
+          "search_status_reason",
+          "indexed_page_count",
+          "searchable_page_count",
+          "detail_href",
+          "entry_type",
+          "authors"
+        ],
+        "title": "ReferenceLibraryDocumentDetailResponse",
+        "type": "object"
+      },
+      "ReferenceLibraryDocumentResponse": {
+        "additionalProperties": false,
+        "description": "Display catalog metadata and independently admitted resource links.",
+        "properties": {
+          "catalog_status": {
+            "$ref": "#/components/schemas/ReferenceCatalogStatus"
+          },
+          "citekey_status": {
+            "$ref": "#/components/schemas/ReferenceCitekeyStatus"
+          },
+          "collection_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9._-]*$",
+            "title": "Collection Id",
+            "type": "string"
+          },
+          "collection_label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Collection Label",
+            "type": "string"
+          },
+          "detail_href": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^/api/references/doc-[0-9]{2,5}$",
+            "title": "Detail Href",
+            "type": "string"
+          },
+          "document_id": {
+            "maxLength": 9,
+            "minLength": 6,
+            "pattern": "^doc-[0-9]{2,5}$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "identity_status": {
+            "$ref": "#/components/schemas/ReferenceIdentityStatus"
+          },
+          "indexed_page_count": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Indexed Page Count",
+            "type": "integer"
+          },
+          "publication_eligibility": {
+            "$ref": "#/components/schemas/ReferencePublicationEligibility"
+          },
+          "reader_href": {
+            "anyOf": [
+              {
+                "pattern": "^/control/transcript-processing/doc-[0-9]{2,5}/transcript$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reader Href"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/ReferenceReviewStatus"
+          },
+          "search_status": {
+            "$ref": "#/components/schemas/ReferenceSearchStatus"
+          },
+          "search_status_reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Search Status Reason",
+            "type": "string"
+          },
+          "searchable_page_count": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Searchable Page Count",
+            "type": "integer"
+          },
+          "source_asset_count": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Source Asset Count",
+            "type": "integer"
+          },
+          "source_href": {
+            "anyOf": [
+              {
+                "pattern": "^/transcript-processing/documents/doc-[0-9]{2,5}/source$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Href"
+          },
+          "source_status": {
+            "$ref": "#/components/schemas/ReferenceSourceStatus"
+          },
+          "title": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "transcript_href": {
+            "anyOf": [
+              {
+                "pattern": "^/transcript-processing/documents/doc-[0-9]{2,5}/transcript$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Href"
+          }
+        },
+        "required": [
+          "document_id",
+          "filename",
+          "title",
+          "collection_id",
+          "collection_label",
+          "source_asset_count",
+          "source_status",
+          "review_status",
+          "catalog_status",
+          "identity_status",
+          "citekey_status",
+          "publication_eligibility",
+          "search_status",
+          "search_status_reason",
+          "indexed_page_count",
+          "searchable_page_count",
+          "detail_href"
+        ],
+        "title": "ReferenceLibraryDocumentResponse",
+        "type": "object"
+      },
+      "ReferenceLibraryResponse": {
+        "additionalProperties": false,
+        "description": "Return an ordered audience-specific catalog without duplicate IDs.",
+        "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceLibraryDocumentResponse"
+            },
+            "maxItems": 10000,
+            "title": "Documents",
+            "type": "array"
+          },
+          "total_documents": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Total Documents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_documents",
+          "documents"
+        ],
+        "title": "ReferenceLibraryResponse",
+        "type": "object"
+      },
+      "ReferencePublicationEligibility": {
+        "description": "Require explicit eligibility before exposing public records.",
+        "enum": [
+          "eligible",
+          "not-established"
+        ],
+        "title": "ReferencePublicationEligibility",
+        "type": "string"
+      },
       "ReferenceRecordMatchResponse": {
         "additionalProperties": false,
         "properties": {
@@ -6671,6 +7129,222 @@
         "title": "ReferenceResolutionReasonsTuple",
         "type": "object"
       },
+      "ReferenceReviewStatus": {
+        "description": "Report only review evidence supported by this catalog projection.",
+        "enum": [
+          "not-established"
+        ],
+        "title": "ReferenceReviewStatus",
+        "type": "string"
+      },
+      "ReferenceSearchResponse": {
+        "additionalProperties": false,
+        "description": "Represent a bounded, globally ranked page-search window.",
+        "properties": {
+          "limit": {
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          },
+          "offset": {
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "result_count": {
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Result Count",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceSearchResultResponse"
+            },
+            "maxItems": 50,
+            "title": "Results",
+            "type": "array"
+          },
+          "total_hits": {
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Total Hits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query",
+          "limit",
+          "offset",
+          "total_hits",
+          "result_count",
+          "results"
+        ],
+        "title": "ReferenceSearchResponse",
+        "type": "object"
+      },
+      "ReferenceSearchResultResponse": {
+        "additionalProperties": false,
+        "description": "Cite one physical page without exposing its storage identity.",
+        "properties": {
+          "catalog_document_href": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^/api/references/doc-[0-9]{2,5}$",
+            "title": "Catalog Document Href",
+            "type": "string"
+          },
+          "document_id": {
+            "maxLength": 9,
+            "minLength": 6,
+            "pattern": "^doc-[0-9]{2,5}$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "pdf_page_href": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "^/transcript-processing/documents/doc-[0-9]{2,5}/source#page=[1-9][0-9]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Page Href"
+          },
+          "physical_page": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Physical Page",
+            "type": "integer"
+          },
+          "printed_page_label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Page Label"
+          },
+          "rank": {
+            "maximum": 1050.0,
+            "minimum": 1.0,
+            "title": "Rank",
+            "type": "integer"
+          },
+          "reader_href": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "^/control/transcript-processing/doc-[0-9]{2,5}/transcript\\?page=[1-9][0-9]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reader Href"
+          },
+          "score": {
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "snippet": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Snippet",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "transcript_page_href": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "^/transcript-processing/documents/doc-[0-9]{2,5}/transcript/pages/[1-9][0-9]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Page Href"
+          }
+        },
+        "required": [
+          "rank",
+          "score",
+          "document_id",
+          "filename",
+          "title",
+          "physical_page",
+          "snippet",
+          "catalog_document_href"
+        ],
+        "title": "ReferenceSearchResultResponse",
+        "type": "object"
+      },
+      "ReferenceSearchStatus": {
+        "description": "Distinguish indexed pages from pending or excluded records.",
+        "enum": [
+          "indexed",
+          "excluded",
+          "pending"
+        ],
+        "title": "ReferenceSearchStatus",
+        "type": "string"
+      },
+      "ReferenceSourceStatus": {
+        "description": "Identify source custody evidence, not publication rights.",
+        "enum": [
+          "observed-source-copy",
+          "managed-private-integrity-validated-source"
+        ],
+        "title": "ReferenceSourceStatus",
+        "type": "string"
+      },
       "RenderedCandidateEntryResponse": {
         "additionalProperties": false,
         "properties": {
@@ -6951,6 +7625,780 @@
           "text"
         ],
         "title": "TranscriptPageResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingChosenSource": {
+        "description": "Identify which source supplied the displayed page text.",
+        "enum": [
+          "native",
+          "ocr",
+          "ollama"
+        ],
+        "title": "TranscriptProcessingChosenSource",
+        "type": "string"
+      },
+      "TranscriptProcessingCurrentResponse": {
+        "additionalProperties": false,
+        "description": "Locate current work in the physical and deficient page sequences.",
+        "properties": {
+          "deficient_page_position": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Deficient Page Position",
+            "type": "integer"
+          },
+          "document_id": {
+            "maxLength": 9,
+            "minLength": 6,
+            "pattern": "^doc-[0-9]{2,5}$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "physical_page": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Physical Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "physical_page",
+          "deficient_page_position"
+        ],
+        "title": "TranscriptProcessingCurrentResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingDocumentResponse": {
+        "additionalProperties": false,
+        "description": "Identify a queue selection and its available reading resources.",
+        "properties": {
+          "chosen_sources": {
+            "$ref": "#/components/schemas/ChosenSourceCounts"
+          },
+          "deficient_pages": {
+            "$ref": "#/components/schemas/DeficientPageCounts"
+          },
+          "document_id": {
+            "maxLength": 9,
+            "minLength": 6,
+            "pattern": "^doc-[0-9]{2,5}$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "operator_label": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Operator Label",
+            "type": "string"
+          },
+          "queue_position": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Queue Position",
+            "type": "integer"
+          },
+          "source_href": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^/transcript-processing/documents/[^/]+/source$",
+            "title": "Source Href",
+            "type": "string"
+          },
+          "source_name": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Source Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TranscriptProcessingDocumentStatus"
+          },
+          "transcript_href": {
+            "anyOf": [
+              {
+                "pattern": "^/transcript-processing/documents/[^/]+/transcript$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Href"
+          }
+        },
+        "required": [
+          "document_id",
+          "operator_label",
+          "source_name",
+          "source_href",
+          "transcript_href",
+          "queue_position",
+          "status",
+          "deficient_pages",
+          "chosen_sources"
+        ],
+        "title": "TranscriptProcessingDocumentResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingDocumentStatus": {
+        "description": "Describe the state of selected deficient pages.",
+        "enum": [
+          "PENDING",
+          "RUNNING",
+          "COMPLETE",
+          "FAILED"
+        ],
+        "title": "TranscriptProcessingDocumentStatus",
+        "type": "string"
+      },
+      "TranscriptProcessingEnrichmentAvailability": {
+        "description": "Separate missing enrichment from work in progress.",
+        "enum": [
+          "AVAILABLE",
+          "PROCESSING",
+          "UNAVAILABLE"
+        ],
+        "title": "TranscriptProcessingEnrichmentAvailability",
+        "type": "string"
+      },
+      "TranscriptProcessingEquationCounts": {
+        "additionalProperties": false,
+        "description": "Summarize assembly tiers and recognition outcomes on one page.",
+        "properties": {
+          "auxiliary": {
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Auxiliary",
+            "type": "integer"
+          },
+          "failed": {
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "not_requested": {
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Not Requested",
+            "type": "integer"
+          },
+          "primary": {
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Primary",
+            "type": "integer"
+          },
+          "rejected": {
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Rejected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "primary",
+          "auxiliary",
+          "rejected",
+          "failed",
+          "not_requested"
+        ],
+        "title": "TranscriptProcessingEquationCounts",
+        "type": "object"
+      },
+      "TranscriptProcessingEquationDisplayMode": {
+        "description": "Select inline or display presentation for proposed mathematics.",
+        "enum": [
+          "DISPLAY",
+          "INLINE"
+        ],
+        "title": "TranscriptProcessingEquationDisplayMode",
+        "type": "string"
+      },
+      "TranscriptProcessingEquationResponse": {
+        "additionalProperties": false,
+        "description": "Expose a primary proposal through a page-local image identity.",
+        "properties": {
+          "display_mode": {
+            "$ref": "#/components/schemas/TranscriptProcessingEquationDisplayMode"
+          },
+          "equation_id": {
+            "pattern": "^equation-[0-9]{3}$",
+            "title": "Equation Id",
+            "type": "string"
+          },
+          "image_href": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^/transcript-processing/documents/[^/]+/transcript/pages/[1-9][0-9]*/equations/equation-[0-9]{3}/image$",
+            "title": "Image Href",
+            "type": "string"
+          },
+          "latex": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Latex",
+            "type": "string"
+          },
+          "order_index": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Order Index",
+            "type": "integer"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TranscriptProcessingEquationRole"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TranscriptProcessingEquationStatus"
+          }
+        },
+        "required": [
+          "equation_id",
+          "role",
+          "status",
+          "latex",
+          "display_mode",
+          "order_index",
+          "image_href"
+        ],
+        "title": "TranscriptProcessingEquationResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingEquationRole": {
+        "description": "Limit displayed equations to primary assemblies.",
+        "enum": [
+          "PRIMARY"
+        ],
+        "title": "TranscriptProcessingEquationRole",
+        "type": "string"
+      },
+      "TranscriptProcessingEquationStatus": {
+        "description": "Mark an equation as a proposal, not a verified transcription.",
+        "enum": [
+          "PROPOSED"
+        ],
+        "title": "TranscriptProcessingEquationStatus",
+        "type": "string"
+      },
+      "TranscriptProcessingFailureResponse": {
+        "additionalProperties": false,
+        "description": "Report one recent page failure without private diagnostics.",
+        "properties": {
+          "code": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "title": "Code",
+            "type": "string"
+          },
+          "display_message": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Display Message",
+            "type": "string"
+          },
+          "document_id": {
+            "maxLength": 9,
+            "minLength": 6,
+            "pattern": "^doc-[0-9]{2,5}$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "failure_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+            "title": "Failure Id",
+            "type": "string"
+          },
+          "occurred_at_utc": {
+            "maxLength": 40,
+            "minLength": 20,
+            "title": "Occurred At Utc",
+            "type": "string"
+          },
+          "physical_page": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Physical Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "failure_id",
+          "document_id",
+          "physical_page",
+          "code",
+          "display_message",
+          "occurred_at_utc"
+        ],
+        "title": "TranscriptProcessingFailureResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingFigureAssociationResponse": {
+        "additionalProperties": false,
+        "description": "Preserve the label role without internal component identifiers.",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/TranscriptProcessingFigureAssociationRole"
+          },
+          "text": {
+            "maxLength": 65536,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "text"
+        ],
+        "title": "TranscriptProcessingFigureAssociationResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingFigureAssociationRole": {
+        "description": "Describe how nearby text relates to a figure.",
+        "enum": [
+          "CAPTION",
+          "SUBFIGURE_LABEL",
+          "LEGEND"
+        ],
+        "title": "TranscriptProcessingFigureAssociationRole",
+        "type": "string"
+      },
+      "TranscriptProcessingFigureResponse": {
+        "additionalProperties": false,
+        "description": "Project figure text and image links in document reading order.",
+        "properties": {
+          "associations": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptProcessingFigureAssociationResponse"
+            },
+            "maxItems": 256,
+            "title": "Associations",
+            "type": "array"
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "maxLength": 65536,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "figure_id": {
+            "pattern": "^figure-[0-9]{3}$",
+            "title": "Figure Id",
+            "type": "string"
+          },
+          "image_href": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^/transcript-processing/documents/[^/]+/transcript/pages/[1-9][0-9]*/figures/figure-[0-9]{3}/image$",
+            "title": "Image Href",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "order_index": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Order Index",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TranscriptProcessingFigureStatus"
+          }
+        },
+        "required": [
+          "figure_id",
+          "status",
+          "associations",
+          "order_index",
+          "image_href"
+        ],
+        "title": "TranscriptProcessingFigureResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingFigureStatus": {
+        "description": "Report whether the figure proposal is ambiguous.",
+        "enum": [
+          "PROPOSED",
+          "AMBIGUOUS"
+        ],
+        "title": "TranscriptProcessingFigureStatus",
+        "type": "string"
+      },
+      "TranscriptProcessingPageEnrichmentResponse": {
+        "additionalProperties": false,
+        "description": "Attach page proposals only when the owner completed enrichment.",
+        "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/TranscriptProcessingEnrichmentAvailability"
+          },
+          "equation_counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TranscriptProcessingEquationCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "equations": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptProcessingEquationResponse"
+            },
+            "maxItems": 256,
+            "title": "Equations",
+            "type": "array"
+          },
+          "figure_count": {
+            "anyOf": [
+              {
+                "maximum": 256.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Figure Count"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptProcessingFigureResponse"
+            },
+            "maxItems": 256,
+            "title": "Figures",
+            "type": "array"
+          }
+        },
+        "required": [
+          "availability",
+          "equation_counts",
+          "equations",
+          "figures"
+        ],
+        "title": "TranscriptProcessingPageEnrichmentResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingPageEvidenceResponse": {
+        "additionalProperties": false,
+        "description": "Compare native and composed text for a selected deficient page.",
+        "properties": {
+          "chosen_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TranscriptProcessingChosenSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "composed_text": {
+            "anyOf": [
+              {
+                "maxLength": 2000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composed Text"
+          },
+          "document_id": {
+            "maxLength": 9,
+            "minLength": 6,
+            "pattern": "^doc-[0-9]{2,5}$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "native_text": {
+            "maxLength": 2000000,
+            "title": "Native Text",
+            "type": "string"
+          },
+          "physical_page": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Physical Page",
+            "type": "integer"
+          },
+          "printed_page_label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Page Label"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TranscriptProcessingDocumentStatus"
+          }
+        },
+        "required": [
+          "document_id",
+          "physical_page",
+          "status",
+          "chosen_source",
+          "native_text"
+        ],
+        "title": "TranscriptProcessingPageEvidenceResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingReviewStatus": {
+        "description": "Mark machine output as unreviewed, not accepted evidence.",
+        "enum": [
+          "AUTOMATED_UNREVIEWED"
+        ],
+        "title": "TranscriptProcessingReviewStatus",
+        "type": "string"
+      },
+      "TranscriptProcessingRunResponse": {
+        "additionalProperties": false,
+        "description": "Describe a single queue snapshot with UTC times and a rate estimate.",
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TranscriptProcessingCurrentResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "elapsed_seconds": {
+            "maximum": 10000000000.0,
+            "minimum": 0.0,
+            "title": "Elapsed Seconds",
+            "type": "integer"
+          },
+          "estimated_remaining_seconds": {
+            "anyOf": [
+              {
+                "maximum": 10000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Remaining Seconds"
+          },
+          "recent_failures": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptProcessingFailureResponse"
+            },
+            "maxItems": 20,
+            "title": "Recent Failures",
+            "type": "array"
+          },
+          "run_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "selected_documents": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptProcessingDocumentResponse"
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "title": "Selected Documents",
+            "type": "array"
+          },
+          "started_at_utc": {
+            "maxLength": 40,
+            "minLength": 20,
+            "title": "Started At Utc",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TranscriptProcessingRunStatus"
+          },
+          "updated_at_utc": {
+            "maxLength": 40,
+            "minLength": 20,
+            "title": "Updated At Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "started_at_utc",
+          "updated_at_utc",
+          "elapsed_seconds",
+          "current",
+          "selected_documents",
+          "recent_failures"
+        ],
+        "title": "TranscriptProcessingRunResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingRunStatus": {
+        "description": "Report worker activity separately from document completion.",
+        "enum": [
+          "RUNNING",
+          "COMPLETE",
+          "FAILED"
+        ],
+        "title": "TranscriptProcessingRunStatus",
+        "type": "string"
+      },
+      "TranscriptProcessingTranscriptPageResponse": {
+        "additionalProperties": false,
+        "description": "Expose baseline text separately from proposed figures and equations.",
+        "properties": {
+          "chosen_source": {
+            "$ref": "#/components/schemas/TranscriptProcessingChosenSource"
+          },
+          "enrichment": {
+            "$ref": "#/components/schemas/TranscriptProcessingPageEnrichmentResponse"
+          },
+          "pdf_page_href": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^/transcript-processing/documents/[^/]+/source#page=[1-9][0-9]*$",
+            "title": "Pdf Page Href",
+            "type": "string"
+          },
+          "physical_page": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Physical Page",
+            "type": "integer"
+          },
+          "printed_page_label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Page Label"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/TranscriptProcessingReviewStatus"
+          },
+          "text": {
+            "maxLength": 2000000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "physical_page",
+          "printed_page_label",
+          "chosen_source",
+          "text",
+          "review_status",
+          "pdf_page_href",
+          "enrichment"
+        ],
+        "title": "TranscriptProcessingTranscriptPageResponse",
+        "type": "object"
+      },
+      "TranscriptProcessingTranscriptResponse": {
+        "additionalProperties": false,
+        "description": "Return ordered physical pages from one completed transcript.",
+        "properties": {
+          "document_id": {
+            "maxLength": 9,
+            "minLength": 6,
+            "pattern": "^doc-[0-9]{2,5}$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "matching_pages": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Matching Pages",
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "operator_label": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Operator Label",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptProcessingTranscriptPageResponse"
+            },
+            "maxItems": 50,
+            "title": "Pages",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TranscriptProcessingDocumentStatus"
+          },
+          "total_pages": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Total Pages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "operator_label",
+          "status",
+          "total_pages",
+          "matching_pages",
+          "offset",
+          "limit",
+          "pages"
+        ],
+        "title": "TranscriptProcessingTranscriptResponse",
         "type": "object"
       },
       "TranscriptReviewCategory": {
@@ -7708,6 +9156,126 @@
         "summary": "List Publications",
         "tags": [
           "publications"
+        ]
+      }
+    },
+    "/api/references": {
+      "get": {
+        "description": "List only the documents visible to the deployment audience.\n\nReturns\n-------\nReferenceLibraryResponse\n    Ordered records admitted for the selected audience.",
+        "operationId": "documents_api_references_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceLibraryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured owner returned an invalid projection."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured owner is unavailable."
+          }
+        },
+        "summary": "Documents",
+        "tags": [
+          "references"
+        ]
+      }
+    },
+    "/api/references/{document_id}": {
+      "get": {
+        "description": "Read one visible record using its catalog identity.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\n\nReturns\n-------\nReferenceLibraryDocumentDetailResponse\n    Matching bibliographic detail with the same audience limits.",
+        "operationId": "document_api_references__document_id__get",
+        "parameters": [
+          {
+            "description": "Short document ID returned by the admitted catalog.",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "description": "Short document ID returned by the admitted catalog.",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceLibraryDocumentDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The document is absent from the admitted catalog."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured owner returned an invalid projection."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured owner is unavailable."
+          }
+        },
+        "summary": "Document",
+        "tags": [
+          "references"
         ]
       }
     },
@@ -9432,6 +11000,95 @@
         ]
       }
     },
+    "/reference-search": {
+      "get": {
+        "description": "Search admitted pages with bounded pagination in CONTROL.\n\nParameters\n----------\nquery\n    Bounded query supplied by the caller.\nlimit\n    Maximum number of matching records to return.\noffset\n    Number of matching records to skip.\n\nReturns\n-------\nReferenceSearchResponse\n    Owner-ranked results with a bounded continuation offset.",
+        "operationId": "search_reference_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Query",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured owner returned an invalid projection."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured owner is unavailable."
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "reference-search"
+        ]
+      }
+    },
     "/search": {
       "post": {
         "operationId": "search_search_post",
@@ -9474,6 +11131,713 @@
         "summary": "Search",
         "tags": [
           "search"
+        ]
+      }
+    },
+    "/transcript-processing/documents/{document_id}/pages/{physical_page}/evidence": {
+      "get": {
+        "description": "Read evidence for one queued deficient page.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\nphysical_page\n    One-based page number independent of printed labels.\n\nReturns\n-------\nTranscriptProcessingPageEvidenceResponse\n    Native text and any verified resolved text.",
+        "operationId": "page_evidence_transcript_processing_documents__document_id__pages__physical_page__evidence_get",
+        "parameters": [
+          {
+            "description": "Short run-scoped document ID from the active run.",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "description": "Short run-scoped document ID from the active run.",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "physical_page",
+            "required": true,
+            "schema": {
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Physical Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptProcessingPageEvidenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The requested bounded page-resolution resource was not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The live page-resolution projection is malformed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured page-resolution owner is unavailable."
+          }
+        },
+        "summary": "Page Evidence",
+        "tags": [
+          "transcript-processing"
+        ]
+      }
+    },
+    "/transcript-processing/documents/{document_id}/source": {
+      "get": {
+        "description": "Stream the selected PDF inline without revealing the local path.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\n\nReturns\n-------\nFileResponse\n    Inline PDF response with sniffing disabled.",
+        "operationId": "source_transcript_processing_documents__document_id__source_get",
+        "parameters": [
+          {
+            "description": "Short run-scoped document ID from the active run.",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "description": "Short run-scoped document ID from the active run.",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maximum-bytes": 1000000000
+                }
+              }
+            },
+            "description": "Configured corpus PDF selected by opaque document identity; the response may use bounded file streaming and byte ranges.",
+            "headers": {
+              "Content-Disposition": {
+                "description": "Always inline; local filenames are not exposed.",
+                "schema": {
+                  "const": "inline",
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Prevents media-type sniffing.",
+                "schema": {
+                  "const": "nosniff",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The requested bounded page-resolution resource was not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The live page-resolution projection is malformed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured page-resolution owner is unavailable."
+          }
+        },
+        "summary": "Source",
+        "tags": [
+          "transcript-processing"
+        ]
+      }
+    },
+    "/transcript-processing/documents/{document_id}/transcript": {
+      "get": {
+        "description": "Filter and paginate a completed transcript in physical page order.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\noffset\n    Number of matching records to skip.\nlimit\n    Maximum number of matching records to return.\nquery\n    Optional case-insensitive substring applied before paging.\nchosen_source\n    Optional source label limiting the transcript window.\n\nReturns\n-------\nTranscriptProcessingTranscriptResponse\n    Window of matching pages and counts before pagination.",
+        "operationId": "transcript_transcript_processing_documents__document_id__transcript_get",
+        "parameters": [
+          {
+            "description": "Short run-scoped document ID from the active run.",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "description": "Short run-scoped document ID from the active run.",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Query"
+            }
+          },
+          {
+            "in": "query",
+            "name": "chosen_source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TranscriptProcessingChosenSource"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chosen Source"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptProcessingTranscriptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The requested bounded page-resolution resource was not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The live page-resolution projection is malformed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured page-resolution owner is unavailable."
+          }
+        },
+        "summary": "Transcript",
+        "tags": [
+          "transcript-processing"
+        ]
+      }
+    },
+    "/transcript-processing/documents/{document_id}/transcript/pages/{physical_page}": {
+      "get": {
+        "description": "Read one completed transcript page and its enrichment state.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\nphysical_page\n    One-based page number independent of printed labels.\n\nReturns\n-------\nTranscriptProcessingTranscriptPageResponse\n    Ordered text and page-local enrichment information.",
+        "operationId": "transcript_page_transcript_processing_documents__document_id__transcript_pages__physical_page__get",
+        "parameters": [
+          {
+            "description": "Short run-scoped document ID from the active run.",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "description": "Short run-scoped document ID from the active run.",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "physical_page",
+            "required": true,
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Physical Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptProcessingTranscriptPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The requested bounded page-resolution resource was not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The live page-resolution projection is malformed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured page-resolution owner is unavailable."
+          }
+        },
+        "summary": "Transcript Page",
+        "tags": [
+          "transcript-processing"
+        ]
+      }
+    },
+    "/transcript-processing/documents/{document_id}/transcript/pages/{physical_page}/equations/{equation_id}/image": {
+      "get": {
+        "description": "Serve the selected primary equation image on this page.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\nphysical_page\n    One-based page number independent of printed labels.\nequation_id\n    Equation identifier on the requested page.\n\nReturns\n-------\nResponse\n    Inline image for the selected equation.",
+        "operationId": "equation_image_transcript_processing_documents__document_id__transcript_pages__physical_page__equations__equation_id__image_get",
+        "parameters": [
+          {
+            "description": "Short run-scoped document ID from the active run.",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "description": "Short run-scoped document ID from the active run.",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "physical_page",
+            "required": true,
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Physical Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Short equation ID scoped to the transcript page.",
+            "in": "path",
+            "name": "equation_id",
+            "required": true,
+            "schema": {
+              "description": "Short equation ID scoped to the transcript page.",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+              "title": "Equation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maximum-bytes": 20000000
+                }
+              }
+            },
+            "description": "Validated page-scoped enrichment evidence returned inline.",
+            "headers": {
+              "Content-Disposition": {
+                "description": "Always inline; local filenames are not exposed.",
+                "schema": {
+                  "const": "inline",
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Prevents media-type sniffing.",
+                "schema": {
+                  "const": "nosniff",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The requested bounded page-resolution resource was not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The live page-resolution projection is malformed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured page-resolution owner is unavailable."
+          }
+        },
+        "summary": "Equation Image",
+        "tags": [
+          "transcript-processing"
+        ]
+      }
+    },
+    "/transcript-processing/documents/{document_id}/transcript/pages/{physical_page}/figures/{figure_id}/image": {
+      "get": {
+        "description": "Serve the selected figure proposal on this page.\n\nParameters\n----------\ndocument_id\n    Short document identity in the selected owner scope.\nphysical_page\n    One-based page number independent of printed labels.\nfigure_id\n    Figure identifier on the requested page.\n\nReturns\n-------\nResponse\n    Inline image for the selected figure.",
+        "operationId": "figure_image_transcript_processing_documents__document_id__transcript_pages__physical_page__figures__figure_id__image_get",
+        "parameters": [
+          {
+            "description": "Short run-scoped document ID from the active run.",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "description": "Short run-scoped document ID from the active run.",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "physical_page",
+            "required": true,
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Physical Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Short figure ID scoped to the transcript page.",
+            "in": "path",
+            "name": "figure_id",
+            "required": true,
+            "schema": {
+              "description": "Short figure ID scoped to the transcript page.",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$",
+              "title": "Figure Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maximum-bytes": 20000000
+                }
+              }
+            },
+            "description": "Validated page-scoped enrichment evidence returned inline.",
+            "headers": {
+              "Content-Disposition": {
+                "description": "Always inline; local filenames are not exposed.",
+                "schema": {
+                  "const": "inline",
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Prevents media-type sniffing.",
+                "schema": {
+                  "const": "nosniff",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The requested bounded page-resolution resource was not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The live page-resolution projection is malformed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured page-resolution owner is unavailable."
+          }
+        },
+        "summary": "Figure Image",
+        "tags": [
+          "transcript-processing"
+        ]
+      }
+    },
+    "/transcript-processing/runs/active": {
+      "get": {
+        "description": "Read the active page-resolution queue without starting a worker.\n\nReturns\n-------\nTranscriptProcessingRunResponse\n    Current document queue and bounded failure summary.",
+        "operationId": "active_run_transcript_processing_runs_active_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptProcessingRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The requested bounded page-resolution resource was not found."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The live page-resolution projection is malformed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The configured page-resolution owner is unavailable."
+          }
+        },
+        "summary": "Active Run",
+        "tags": [
+          "transcript-processing"
         ]
       }
     },

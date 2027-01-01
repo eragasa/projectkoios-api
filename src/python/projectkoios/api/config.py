@@ -1,3 +1,5 @@
+"""Resolve startup configuration separately from request data."""
+
 from __future__ import annotations
 
 import os
@@ -7,6 +9,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
+import projectkoios.base as base
 from projectkoios.courses.reference_resolution import (
     CourseReferenceResolutionScope,
 )
@@ -68,6 +71,52 @@ class EquationReviewDocumentConfiguration:
 class TranscriptConfiguration:
     document_root: Path | None = field(
         default_factory=lambda: _configured_transcript_document_root()
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReferencePageResolutionConfiguration(base.DataObjectModel):
+    """Select the read-only processing inputs for one CONTROL runtime.
+
+    Parameters
+    ----------
+    corpus_root, resolution_root
+        Explicit corpus and page-resolution directories. Both are required
+        for reads; neither is discovered by scanning the other.
+    multimodal_root
+        Optional page enrichment tree, independent of basic transcripts.
+    """
+
+    corpus_root: Path | None = None
+    resolution_root: Path | None = None
+    multimodal_root: Path | None = None
+
+
+def configured_reference_page_resolution() -> (
+    ReferencePageResolutionConfiguration
+):
+    """Read the selected processing roots at CONTROL startup only.
+
+    Returns
+    -------
+    ReferencePageResolutionConfiguration
+        Explicit immutable root values without attempting to open stores.
+
+    Raises
+    ------
+    ValueError
+        An environment setting was supplied but empty.
+    """
+    return ReferencePageResolutionConfiguration(
+        corpus_root=_configured_optional_root(
+            variable="KOIOS_REFERENCE_CORPUS_ROOT"
+        ),
+        resolution_root=_configured_optional_root(
+            variable="KOIOS_REFERENCE_PAGE_RESOLUTION_ROOT"
+        ),
+        multimodal_root=_configured_optional_root(
+            variable="KOIOS_REFERENCE_MULTIMODAL_ROOT"
+        ),
     )
 
 
@@ -215,6 +264,14 @@ class GitHubConfiguration:
 
 @dataclass(frozen=True)
 class ProjectKoiosAppConfiguration:
+    """Group profile settings and explicit optional HTTP owner inputs.
+
+    Notes
+    -----
+    Leaving ``reference_page_resolution`` unset defers private settings
+    to the CONTROL composition root. Public startup does not read them.
+    """
+
     title: str = "Project Koios"
     version: str = "0.0.0"
     debug: bool = False
@@ -256,6 +313,10 @@ class ProjectKoiosAppConfiguration:
     )
     projects: ProjectConfiguration = field(default_factory=ProjectConfiguration)
     github: GitHubConfiguration = field(default_factory=GitHubConfiguration)
+    # Defer reading private processing settings until CONTROL registration.
+    reference_page_resolution: ReferencePageResolutionConfiguration | None = (
+        None
+    )
 
 
 def _configured_deployment_profile() -> DeploymentProfile:
