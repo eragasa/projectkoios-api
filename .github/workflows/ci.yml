@@ -152,7 +152,7 @@ jobs:
         working-directory: projectkoios-api
         run: .venv/bin/python -m ruff check src/python tests tools
 
-      - name: GitHubTask 15 · Type-check API source
+      - name: GitHubTask 15 · Type-check API source and selected contract tests
         working-directory: projectkoios-api
         run: |
           .venv/bin/python -m mypy --strict \
@@ -160,7 +160,12 @@ jobs:
             tools/course_reference_architecture_mypy.py \
             tests/projectkoios/api/test__CourseReferenceArchitecture.py \
             tests/projectkoios/api/test__CourseReferenceAuthorityHttpActions.py \
-            tests/projectkoios/api/routers/test__create_course_reference_authority_router.py
+            tests/projectkoios/api/routers/test__create_course_reference_authority_router.py \
+            tests/projectkoios/api/test__CombinedOpenApi.py \
+            tests/projectkoios/api/test__OwnerDependencyGraph.py \
+            tests/projectkoios/api/test__ReferenceResourceAvailability.py \
+            tests/projectkoios/api/test__reference_library_profiles.py \
+            tests/projectkoios/api/routers/test__transcript_processing.py
 
       - name: GitHubTask 16 · Check generated OpenAPI
         working-directory: projectkoios-api

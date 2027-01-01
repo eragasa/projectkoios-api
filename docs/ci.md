@@ -59,7 +59,10 @@ Materially changed Python code and tests follow the authoritative policies in:
 
 Their Markdown renderings are generated documentation, not independent policy
 sources. Policy adoption is incremental; CI does not require unrelated legacy
-modules to be rewritten solely for naming or style taxonomy.
+modules to be rewritten solely for naming or style taxonomy. GitHubTask 15
+checks API source, the course-reference architecture tool and selected tests
+for course authority, OpenAPI, owner pins, reference resources, deployment
+profiles and transcript processing. It is not a repository-wide mypy pass.
 
 The job has read-only repository permission, disables checkout credential
 persistence, uploads no artifacts, and cancels obsolete runs for the same pull

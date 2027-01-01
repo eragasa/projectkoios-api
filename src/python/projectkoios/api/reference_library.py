@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import enum
+import re
 from typing import Protocol
 
 import projectkoios.api.reference_library_models as models
@@ -50,26 +51,37 @@ class ReferenceResourceAvailability(base.DataObjectModel):
 
         Raises
         ------
+        TypeError
+            Bindings are not stored in immutable sets.
         ValueError
-            An ID is reused, a basename is unsafe or a binding is incomplete.
+            An ID is invalid or reused, a basename is unsafe or a binding
+            is incomplete.
         """
         for resources in (self.source_documents, self.transcript_documents):
             if not isinstance(resources, frozenset):
                 raise TypeError("resource bindings must be immutable")
-            document_ids: list[str] = [
-                document_id for document_id, _ in resources
-            ]
-            if len(document_ids) != len(set(document_ids)):
-                raise ValueError("resource document identities must be unique")
-            if any(
-                not document_id
-                or not filename
-                or filename in {".", ".."}
-                or "/" in filename
-                or "\\" in filename
-                for document_id, filename in resources
-            ):
-                raise ValueError("resource identities require safe basenames")
+            document_ids: set[str] = set()
+            for document_id, filename in resources:
+                if not isinstance(document_id, str) or not re.fullmatch(
+                    pattern=models.REFERENCE_DOCUMENT_ID_PATTERN,
+                    string=document_id,
+                ):
+                    raise ValueError("invalid resource document identity")
+                if document_id in document_ids:
+                    raise ValueError(
+                        "resource document identities must be unique"
+                    )
+                document_ids.add(document_id)
+                if (
+                    not isinstance(filename, str)
+                    or filename in {".", ".."}
+                    or not re.fullmatch(
+                        pattern=r"[^/\\\x00-\x1f\x7f]{1,500}", string=filename
+                    )
+                ):
+                    raise ValueError(
+                        "resource identities require safe basenames"
+                    )
         if not self.transcript_documents <= self.source_documents:
             raise ValueError("transcript resources require matching sources")
 

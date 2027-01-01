@@ -17,9 +17,12 @@ _PATH_SEPARATOR: re.Pattern[str] = re.compile(pattern=r"[/\\]")
 _HASH_LIKE: re.Pattern[str] = re.compile(
     pattern=r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", flags=re.I
 )
+REFERENCE_DOCUMENT_ID_PATTERN: str = r"^doc-[0-9]{2,5}$"
 ReferenceLibraryDocumentId = Annotated[
     str,
-    pydantic.Field(min_length=6, max_length=9, pattern=r"^doc-[0-9]{2,5}$"),
+    pydantic.Field(
+        min_length=6, max_length=9, pattern=REFERENCE_DOCUMENT_ID_PATTERN
+    ),
 ]
 
 

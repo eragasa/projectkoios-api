@@ -373,6 +373,8 @@ class TestReferenceLibraryProfiles:
             pytest.param("earlier", 1, None, True, 2.5, id="stale-query"),
             pytest.param("example", 0, None, True, 2.5, id="hit-past-total"),
             pytest.param("example", 1, 0, False, 2.5, id="stalled-cursor"),
+            pytest.param("example", 3, 2, True, 2.5, id="skipped-rank"),
+            pytest.param("example", 1, 1, True, 2.5, id="cursor-after-end"),
             pytest.param("example", True, None, True, 2.5, id="boolean-total"),
             pytest.param("example", 1, None, True, True, id="boolean-score"),
             pytest.param("example", 1, None, True, -1.0, id="negative-score"),
@@ -424,6 +426,48 @@ class TestReferenceLibraryProfiles:
         assert response.json() == {
             "detail": "reference owner returned an invalid projection"
         }
+
+    @pytest.mark.parametrize(
+        "offset,next_offset,rank",
+        [
+            pytest.param(999, 1000, 1000, id="last-allowed-cursor"),
+            pytest.param(1000, None, 1001, id="stop-at-offset-cap"),
+        ],
+    )
+    def test__reference_library__bounded_search_continuation(
+        self, *, offset: int, next_offset: int | None, rank: int
+    ) -> None:
+        """Check the last two legal offsets with more hits still available.
+
+        Parameters
+        ----------
+        offset, next_offset, rank
+            Requested window, expected continuation and one-based global
+            rank. The synthetic owner has 1,002 hits so the final cursor
+            disappears because of the offset cap, not index exhaustion.
+        """
+        client: testclient.TestClient = testclient.TestClient(
+            app=application.ProjectKoiosApp.create_app(
+                configuration=config.ProjectKoiosAppConfiguration(
+                    deployment_profile=config.DeploymentProfile.CONTROL
+                ),
+                reference_search=_Library(
+                    audience=library.ReferenceCatalogScope.CONTROL,
+                    eligibility=models.ReferencePublicationEligibility.NOT_ESTABLISHED,
+                    total_hits=1_002,
+                    next_offset=next_offset,
+                ),
+            )
+        )
+        response: httpx2.Response = client.get(
+            url=f"/reference-search?query=example&limit=5&offset={offset}"
+        )
+        assert response.status_code == 200
+        assert response.json()["offset"] == offset
+        assert response.json()["next_offset"] == next_offset
+        assert response.json()["total_hits"] == 1_002
+        assert response.json()["result_count"] == 1
+        assert response.json()["results"][0]["rank"] == rank
 
     def test__reference_library__empty_window_after_last_hit(self) -> None:
         """Allow an empty page past the last hit without offering a cursor."""
