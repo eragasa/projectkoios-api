@@ -49,6 +49,12 @@ adapts the pinned References `ReferenceDocumentReader` for injection through
 `ProjectKoiosApp.create_app(reference_catalog=...)`. That reader currently
 admits **no** public documents. No registry or store is discovered on disk.
 
+Catalog and detail responses preserve `review_status`. References reports
+`recorded` when the candidate has a current technical review record or human
+decision, and `not-established` otherwise. The status identifies neither the
+reviewer nor the outcome. It does not establish human approval, identity,
+citation acceptance, publication eligibility, search coverage or resource access.
+
 CONTROL can opt into one in-memory `projectkoios.search.reference_library.ControlReferenceLibrary`
 snapshot for both catalog reads and `GET /reference-search`. Supply the inputs
 at application startup, not through an HTTP request:

@@ -131,6 +131,9 @@ class TestReferenceLibraryPilot:
                 "authorized-canonical-local-copy", id="materialized-local-copy"
             ),
             pytest.param(
+                "authorized-canonical-private-copy", id="canonical-private-copy"
+            ),
+            pytest.param(
                 "unresolved-heuristic-observation",
                 id="discovery-plan-observation",
             ),
@@ -167,16 +170,17 @@ class TestReferenceLibraryPilot:
         )
         assert sample.catalog.assets[2].asset_status == status
 
-    def test__check__recorded_review__never_downgrades_to_unreviewed(
+    def test__check__recorded_review__preserves_evidence_without_grants(
         self, *, evidence: synthetic.PilotEvidence
     ) -> None:
-        """Reject a real owner replay that the HTTP vocabulary cannot express.
+        """Distinguish recorded evidence from approval on both HTTP reads.
 
         Parameters
         ----------
         evidence
-            Add a synthetic discovery observation for the indexed candidate.
-            Its current technical record implies recorded, not not-established.
+            Give the indexed candidate a technical observation and the pending
+            candidate a human decision that does not establish reading. Leave
+            the excluded candidate untouched to detect cross-subject leakage.
         """
         verification: str = "synthetic:sha256:" + "1" * 64
         observation: review.TechnicalReviewRecord
@@ -202,20 +206,70 @@ class TestReferenceLibraryPilot:
             rationale="Synthetic discovery only.",
             observed_at="2026-01-01T00:00:00Z",
         )
+        reader_verification: str = "synthetic:sha256:" + "2" * 64
+        decision: review.HumanReviewDecision
+        decision = review.HumanReviewDecision.create(
+            subject_id=evidence.catalog.candidates[1].candidate_id,
+            context_id="synthetic-library",
+            dimension=review.HumanReviewDimension.READING,
+            decision=review.ReadingDecision.NOT_ESTABLISHED,
+            producer=evidence.catalog.candidates[1].generator,
+            transition_kind=review.ReviewTransitionKind.INITIAL,
+            actor=review.ReviewActorProvenance(
+                actor_id="synthetic-reader",
+                actor_kind=review.ReviewActorKind.PERSON,
+                authority_scope=review.ReviewAuthorityScope.REFERENCE_READER,
+                authority_domain="projectkoios-references",
+                verification_record_id=reader_verification,
+                verification_method="synthetic",
+            ),
+            evidence_ids=(
+                reader_verification,
+                evidence.catalog.observations[1].observation_id,
+            ),
+            rationale="Synthetic reading not established.",
+            decided_at="2026-01-01T00:00:00Z",
+        )
         sample: synthetic.PilotEvidence = dataclasses.replace(
             evidence,
             catalog=dataclasses.replace(
                 evidence.catalog,
                 reviews=review.replay_review_records(
                     technical_records=(observation,),
-                    human_decisions=(),
+                    human_decisions=(decision,),
                 ),
             ),
         )
-        assert (
+        result: readiness.VerifiedLibrary | readiness.Refusal = (
             readiness.ReadinessCheck().check(evidence=sample)
-            is readiness.Refusal.STATUS
         )
+        assert isinstance(result, readiness.VerifiedLibrary)
+        expected: tuple[tuple[str, str, str], ...] = (
+            ("doc-01", "recorded", "indexed"),
+            ("doc-02", "recorded", "pending"),
+            ("doc-03", "not-established", "excluded"),
+        )
+        with clients.TestClient(app=result.application) as client:
+            listing: httpx2.Response = client.get(url="/api/references")
+            assert listing.status_code == 200
+            assert listing.json()["total_documents"] == 3
+            for summary, (key, status, coverage) in zip(
+                listing.json()["documents"], expected, strict=True
+            ):
+                detail: httpx2.Response = client.get(
+                    url=f"/api/references/{key}"
+                )
+                assert detail.status_code == 200
+                for row in (summary, detail.json()):
+                    assert row["document_id"] == key
+                    assert row["review_status"] == status
+                    assert row["search_status"] == coverage
+                    assert row["identity_status"] == "unaccepted-candidate"
+                    assert row["citekey_status"] == "proposed-noncanonical"
+                    assert row["publication_eligibility"] == "not-established"
+                    assert row["source_href"] is None
+                    assert row["transcript_href"] is None
+                    assert row["reader_href"] is None
 
     @pytest.mark.parametrize(
         "defect",

@@ -180,6 +180,19 @@ class TestCombinedOpenApi:
                 schema["components"]["schemas"][model]["additionalProperties"]
                 is False
             )
+        schemas: dict[str, Any] = schema["components"]["schemas"]
+        assert schemas["ReferenceReviewStatus"]["enum"] == [
+            "not-established",
+            "recorded",
+        ]
+        for record in (
+            "ReferenceLibraryDocumentResponse",
+            "ReferenceLibraryDocumentDetailResponse",
+        ):
+            assert "review_status" in schemas[record]["required"]
+            assert schemas[record]["properties"]["review_status"] == {
+                "$ref": "#/components/schemas/ReferenceReviewStatus"
+            }
         invalid: dict[str, Any] = paths["/reference-search"]["get"][
             "responses"
         ]["422"]

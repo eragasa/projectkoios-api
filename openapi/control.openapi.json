@@ -7130,9 +7130,10 @@
         "type": "object"
       },
       "ReferenceReviewStatus": {
-        "description": "Report only review evidence supported by this catalog projection.",
+        "description": "Report current technical or human review evidence, not approval.",
         "enum": [
-          "not-established"
+          "not-established",
+          "recorded"
         ],
         "title": "ReferenceReviewStatus",
         "type": "string"
