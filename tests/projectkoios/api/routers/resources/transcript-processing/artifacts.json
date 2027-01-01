@@ -1,11 +1,11 @@
 {
-  "corpus/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/source.json": {
+  "corpus/14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad/source.json": {
     "source_byte_size": 15,
     "source_relative_path": "textbooks/example.pdf",
-    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "source_sha256": "14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad"
   },
-  "corpus/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/transcript.json": {
-    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "corpus/14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad/transcript.json": {
+    "source_sha256": "14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad",
     "pages": [
       {
         "page_id": "page-1",
@@ -30,14 +30,19 @@
   "multimodal/example/chunks/chunk-001/equation-enrichment/index.json": {
     "records": [
       {
-        "assembly_id": "equation-assembly:primary-owner",
-        "tier": "primary",
-        "page_index": 2
-      },
-      {
         "assembly_id": "equation-assembly:auxiliary-owner",
         "tier": "auxiliary",
         "page_index": 2
+      },
+      {
+        "assembly_id": "equation-assembly:primary-owner",
+        "candidate_ids": [
+          "equation-candidate:primary-owner"
+        ],
+        "tier": "primary",
+        "page_index": 2,
+        "latex_proposal": "E = mc^2",
+        "rendered_region_sha256": "8ac4f2dc1355b0bbcd706f1f20cccf76784391d4897e11720447f52ecf866f35"
       },
       {
         "assembly_id": "equation-assembly:rejected-owner",
@@ -110,6 +115,7 @@
               "source_label": "Figure 1"
             },
             "owner_rendered_region": {
+              "page_index": 0,
               "media_type": "image/png",
               "content_sha256": "27fbd607b7c7bbd35ee7950463d03add058618162de5e28611b62f2cf56d4296"
             }
@@ -139,7 +145,7 @@
         "composed_text_source": "ollama",
         "equations": [
           {
-            "evidence_path": "chunks/chunk-001/equation-enrichment/assembly-001.png",
+            "evidence_path": "chunks/chunk-001/equation-enrichment/assembly-002.png",
             "owner_index_record": {
               "assembly_id": "equation-assembly:primary-owner",
               "candidate_ids": [
@@ -171,10 +177,10 @@
       "transcript": "enriched-transcript.json"
     }
   },
-  "resolution/objects/aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/composed-transcript.json": {
+  "resolution/objects/14/14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad/composed-transcript.json": {
     "schema_version": 1,
     "complete": true,
-    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "source_sha256": "14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad",
     "review_status": "automated_unreviewed",
     "page_count": 3,
     "pages": [
@@ -207,8 +213,8 @@
       }
     ]
   },
-  "resolution/objects/aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/pages/page-0001/composed.json": {
-    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "resolution/objects/14/14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad/pages/page-0001/composed.json": {
+    "source_sha256": "14bcd090baf31edba64e9cbd8cdfc15f943344aa72cb3675ad8e91bfcbce03ad",
     "page_index": 0,
     "page_id": "page-1",
     "chosen_source": "native",

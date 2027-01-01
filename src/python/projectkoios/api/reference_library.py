@@ -5,10 +5,14 @@ from __future__ import annotations
 import dataclasses
 import enum
 import re
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import projectkoios.api.reference_library_models as models
 import projectkoios.base as base
+
+if TYPE_CHECKING:
+    import projectkoios.references.catalog.documents as documents
+    import projectkoios.search.reference_library as search
 
 
 class ReferenceLibraryUnavailable(RuntimeError):
@@ -85,8 +89,27 @@ class ReferenceResourceAvailability(base.DataObjectModel):
         if not self.transcript_documents <= self.source_documents:
             raise ValueError("transcript resources require matching sources")
 
+    @staticmethod
+    def validate_permissions(*, source: bool, transcript: bool) -> None:
+        """Require explicit decisions rather than truthy provider values.
+
+        Parameters
+        ----------
+        source, transcript
+            Link permissions for a single selected document or page.
+
+        Raises
+        ------
+        ReferenceLibraryMalformed
+            The decisions are not Boolean or the transcript lacks a source.
+        """
+        if type(source) is not bool or type(transcript) is not bool:
+            raise ReferenceLibraryMalformed("permissions must be Boolean")
+        if transcript and not source:
+            raise ReferenceLibraryMalformed("a transcript requires a source")
+
     def has_source(self, *, document_id: str, filename: str) -> bool:
-        """Check source availability for this exact binding.
+        """Check declared source availability, not filesystem existence.
 
         Parameters
         ----------
@@ -96,7 +119,7 @@ class ReferenceResourceAvailability(base.DataObjectModel):
         Returns
         -------
         bool
-            Whether the selected source exists for this pair.
+            Whether this pair appears in the declared source inventory.
         """
         return (document_id, filename) in self.source_documents
 
@@ -144,9 +167,10 @@ class ReferenceLibraryDocument(base.DataObjectModel):
     transcript_available: bool
 
     def __post_init__(self) -> None:
-        """Reject a transcript that cannot be bound to a source document."""
-        if self.transcript_available and not self.source_available:
-            raise ReferenceLibraryMalformed("a transcript requires a source")
+        """Require explicit link decisions even before HTTP projection."""
+        ReferenceResourceAvailability.validate_permissions(
+            source=self.source_available, transcript=self.transcript_available
+        )
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -181,8 +205,9 @@ class ReferenceLibrarySearchResult(base.DataObjectModel):
 
     def __post_init__(self) -> None:
         """Disallow orphaned transcript links and Boolean page numbers."""
-        if self.transcript_available and not self.source_available:
-            raise ReferenceLibraryMalformed("a transcript requires a source")
+        ReferenceResourceAvailability.validate_permissions(
+            source=self.source_available, transcript=self.transcript_available
+        )
         if type(self.physical_page) is not int or type(self.rank) is not int:
             raise ReferenceLibraryMalformed("page and rank must be integers")
 
@@ -202,6 +227,31 @@ class ReferenceLibrarySearchPage(base.DataObjectModel):
         """Keep the result window immutable across projection and rendering."""
         if not isinstance(self.results, tuple):
             raise ReferenceLibraryMalformed("results must be an ordered tuple")
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, repr=False)
+class ControlReferenceLibraryInputs(base.DataObjectModel):
+    """Explicit startup inputs for one private snapshot, never HTTP fields.
+
+    Parameters
+    ----------
+    reader
+        Authorized catalog reader with its complete ordered registry.
+    crosswalk
+        Trusted decisions supplied independently of the page index.
+    index
+        Exact evidence for indexed bindings. An empty tuple is an explicit
+        inventory, not a missing input. None means unavailable.
+
+    Notes
+    -----
+    The owner validates the binding and producer evidence only in CONTROL.
+    These inputs do not authorize links to processing files.
+    """
+
+    reader: documents.ReferenceDocumentReader
+    crosswalk: search.LibraryCrosswalk | None
+    index: tuple[search.IndexedProjection, ...] | None
 
 
 class ReferenceCatalogProvider(Protocol):

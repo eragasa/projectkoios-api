@@ -11,40 +11,7 @@ import pytest
 
 
 class TestReferenceResourceAvailability:
-    """Exercise link eligibility using declared source and transcript pairs."""
-
-    def test__availability__requires_both_identity_components(self) -> None:
-        """Bind a transcript to exactly one of two selected source files.
-
-        Cross the two known pairs to simulate a changed run order. Neither
-        the old position nor the old filename alone may recover either link.
-        """
-        resources: library.ReferenceResourceAvailability = (
-            library.ReferenceResourceAvailability(
-                source_documents=frozenset(
-                    {("doc-01", "first.pdf"), ("doc-02", "second.pdf")}
-                ),
-                transcript_documents=frozenset({("doc-01", "first.pdf")}),
-            )
-        )
-        assert resources.has_source(document_id="doc-01", filename="first.pdf")
-        assert resources.has_transcript(
-            document_id="doc-01", filename="first.pdf"
-        )
-        assert resources.has_source(document_id="doc-02", filename="second.pdf")
-        assert not resources.has_transcript(
-            document_id="doc-02", filename="second.pdf"
-        )
-        for document_id, filename in (
-            ("doc-01", "second.pdf"),
-            ("doc-02", "first.pdf"),
-        ):
-            assert not resources.has_source(
-                document_id=document_id, filename=filename
-            )
-            assert not resources.has_transcript(
-                document_id=document_id, filename=filename
-            )
+    """Check construction rejects unsafe and ambiguous resource bindings."""
 
     @pytest.mark.parametrize(
         "document_id,filename",

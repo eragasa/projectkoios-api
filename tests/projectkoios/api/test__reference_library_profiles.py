@@ -38,6 +38,8 @@ class _Library:
         Independent owner metadata, including inconsistent page windows.
     include_hit, score
         Whether to return the synthetic citation and its reported relevance.
+    corrupt_flag
+        Simulate an injected owner bypassing record construction checks.
     """
 
     audience: library.ReferenceCatalogScope
@@ -48,6 +50,7 @@ class _Library:
     next_offset: int | None = None
     include_hit: bool = True
     score: float = 2.5
+    corrupt_flag: str | None = None
 
     def documents(
         self, *, scope: library.ReferenceCatalogScope
@@ -84,7 +87,8 @@ class _Library:
             Matching bibliographic detail with the same audience limits.
         """
         assert scope is self.audience
-        return library.ReferenceLibraryDocumentDetail(
+        record: library.ReferenceLibraryDocumentDetail
+        record = library.ReferenceLibraryDocumentDetail(
             document_id=document_id,
             filename="example.pdf",
             title="Example",
@@ -107,6 +111,9 @@ class _Library:
             authors=("Example, Ada",),
             year="2026",
         )
+        if self.corrupt_flag is not None:
+            object.__setattr__(record, self.corrupt_flag, "false")
+        return record
 
     def search(
         self, *, query: str, limit: int, offset: int
@@ -129,31 +136,37 @@ class _Library:
         """
         assert self.audience is library.ReferenceCatalogScope.CONTROL
         assert (query, limit) == ("example", 5)
-        return library.ReferenceLibrarySearchPage(
-            query=self.echoed_query,
-            limit=limit,
-            offset=offset,
-            total_hits=self.total_hits,
-            next_offset=self.next_offset,
-            results=(
-                library.ReferenceLibrarySearchResult(
-                    document_id="doc-01",
-                    filename="example.pdf",
-                    title="Example",
-                    rank=offset + 1,
-                    score=self.score,
-                    physical_page=3,
-                    printed_page_label="iii",
-                    snippet="An example.",
-                    source_available=True,
-                    transcript_available=False,
-                ),
+        page: library.ReferenceLibrarySearchPage = (
+            library.ReferenceLibrarySearchPage(
+                query=self.echoed_query,
+                limit=limit,
+                offset=offset,
+                total_hits=self.total_hits,
+                next_offset=self.next_offset,
+                results=(
+                    library.ReferenceLibrarySearchResult(
+                        document_id="doc-01",
+                        filename="example.pdf",
+                        title="Example",
+                        rank=offset + 1,
+                        score=self.score,
+                        physical_page=3,
+                        printed_page_label="iii",
+                        snippet="An example.",
+                        source_available=True,
+                        transcript_available=False,
+                    ),
+                )
+                if self.include_hit
+                else (),
             )
-            if self.include_hit
-            else (),
         )
+        if self.corrupt_flag is not None:
+            object.__setattr__(page.results[0], self.corrupt_flag, "false")
+        return page
 
 
+@pytest.mark.usefixtures("isolated_api_environment")
 class TestReferenceLibraryProfiles:
     """Exercise the application boundary rather than standalone routers."""
 
@@ -293,21 +306,24 @@ class TestReferenceLibraryProfiles:
         ],
     )
     def test__reference_library__rejects_invalid_coverage(
-        self, *, searchable_pages: int
+        self,
+        *,
+        searchable_pages: int,
+        isolated_control_configuration: config.ProjectKoiosAppConfiguration,
     ) -> None:
         """Require valid page counts before displaying CONTROL coverage.
 
         Parameters
         ----------
+        isolated_control_configuration
+            No resolver or file owners to supply fallback coverage.
         searchable_pages
             A Boolean masquerading as a count or a count above the known
             eleven indexed pages. Neither may become an HTTP success.
         """
         client: testclient.TestClient = testclient.TestClient(
             app=application.ProjectKoiosApp.create_app(
-                configuration=config.ProjectKoiosAppConfiguration(
-                    deployment_profile=config.DeploymentProfile.CONTROL
-                ),
+                configuration=isolated_control_configuration,
                 reference_catalog=_Library(
                     audience=library.ReferenceCatalogScope.CONTROL,
                     eligibility=models.ReferencePublicationEligibility.NOT_ESTABLISHED,
@@ -321,11 +337,20 @@ class TestReferenceLibraryProfiles:
             "detail": "reference owner returned an invalid projection"
         }
 
-    def test__reference_library__control_projection(self) -> None:
+    def test__reference_library__control_projection(
+        self,
+        *,
+        isolated_control_configuration: config.ProjectKoiosAppConfiguration,
+    ) -> None:
         """Admit private coverage but do not infer a transcript from a PDF.
 
         Compare the injected catalog and page citation to fixed owner values;
         successful routing does not establish a working production index.
+
+        Parameters
+        ----------
+        isolated_control_configuration
+            Explicitly disconnected resolver and document stores.
         """
         provider: _Library = _Library(
             audience=library.ReferenceCatalogScope.CONTROL,
@@ -333,9 +358,7 @@ class TestReferenceLibraryProfiles:
         )
         client: testclient.TestClient = testclient.TestClient(
             app=application.ProjectKoiosApp.create_app(
-                configuration=config.ProjectKoiosAppConfiguration(
-                    deployment_profile=config.DeploymentProfile.CONTROL
-                ),
+                configuration=isolated_control_configuration,
                 reference_catalog=provider,
                 reference_search=provider,
             )
@@ -386,6 +409,7 @@ class TestReferenceLibraryProfiles:
     def test__reference_library__rejects_invalid_search_pages(
         self,
         *,
+        isolated_control_configuration: config.ProjectKoiosAppConfiguration,
         echoed_query: str,
         total_hits: int,
         next_offset: int | None,
@@ -396,6 +420,8 @@ class TestReferenceLibraryProfiles:
 
         Parameters
         ----------
+        isolated_control_configuration
+            No resolver or file owners to mask a bad provider result.
         echoed_query, total_hits, next_offset
             Metadata for a stale query, impossible count or stalled cursor.
         include_hit, score
@@ -413,9 +439,7 @@ class TestReferenceLibraryProfiles:
         )
         client: testclient.TestClient = testclient.TestClient(
             app=application.ProjectKoiosApp.create_app(
-                configuration=config.ProjectKoiosAppConfiguration(
-                    deployment_profile=config.DeploymentProfile.CONTROL
-                ),
+                configuration=isolated_control_configuration,
                 reference_search=provider,
             )
         )
@@ -435,12 +459,19 @@ class TestReferenceLibraryProfiles:
         ],
     )
     def test__reference_library__bounded_search_continuation(
-        self, *, offset: int, next_offset: int | None, rank: int
+        self,
+        *,
+        offset: int,
+        next_offset: int | None,
+        rank: int,
+        isolated_control_configuration: config.ProjectKoiosAppConfiguration,
     ) -> None:
         """Check the last two legal offsets with more hits still available.
 
         Parameters
         ----------
+        isolated_control_configuration
+            No resolver or file owners outside this synthetic index.
         offset, next_offset, rank
             Requested window, expected continuation and one-based global
             rank. The synthetic owner has 1,002 hits so the final cursor
@@ -448,9 +479,7 @@ class TestReferenceLibraryProfiles:
         """
         client: testclient.TestClient = testclient.TestClient(
             app=application.ProjectKoiosApp.create_app(
-                configuration=config.ProjectKoiosAppConfiguration(
-                    deployment_profile=config.DeploymentProfile.CONTROL
-                ),
+                configuration=isolated_control_configuration,
                 reference_search=_Library(
                     audience=library.ReferenceCatalogScope.CONTROL,
                     eligibility=models.ReferencePublicationEligibility.NOT_ESTABLISHED,
@@ -469,13 +498,21 @@ class TestReferenceLibraryProfiles:
         assert response.json()["result_count"] == 1
         assert response.json()["results"][0]["rank"] == rank
 
-    def test__reference_library__empty_window_after_last_hit(self) -> None:
-        """Allow an empty page past the last hit without offering a cursor."""
+    def test__reference_library__empty_window_after_last_hit(
+        self,
+        *,
+        isolated_control_configuration: config.ProjectKoiosAppConfiguration,
+    ) -> None:
+        """Allow an empty page past the last hit without offering a cursor.
+
+        Parameters
+        ----------
+        isolated_control_configuration
+            Only the synthetic one-hit provider can contribute results.
+        """
         client: testclient.TestClient = testclient.TestClient(
             app=application.ProjectKoiosApp.create_app(
-                configuration=config.ProjectKoiosAppConfiguration(
-                    deployment_profile=config.DeploymentProfile.CONTROL
-                ),
+                configuration=isolated_control_configuration,
                 reference_search=_Library(
                     audience=library.ReferenceCatalogScope.CONTROL,
                     eligibility=models.ReferencePublicationEligibility.NOT_ESTABLISHED,
@@ -498,17 +535,126 @@ class TestReferenceLibraryProfiles:
             "results": [],
         }
 
-    def test__reference_library__control_unconfigured(self) -> None:
+    @pytest.mark.parametrize(
+        "flag",
+        [
+            pytest.param("source_available", id="source"),
+            pytest.param("transcript_available", id="transcript"),
+        ],
+    )
+    def test__resource_flags__invalid_owner_cannot_issue_links(
+        self,
+        *,
+        flag: str,
+        isolated_control_configuration: config.ProjectKoiosAppConfiguration,
+    ) -> None:
+        """Reject truthy text in a permission before building any URL.
+
+        Parameters
+        ----------
+        isolated_control_configuration
+            Disable unrelated resources independently of the injected flags.
+        flag
+            Permission replaced after construction to simulate a malformed
+            external provider. Require the same closed error on all reads.
+        """
+        provider: _Library = _Library(
+            audience=library.ReferenceCatalogScope.CONTROL,
+            eligibility=models.ReferencePublicationEligibility.NOT_ESTABLISHED,
+            corrupt_flag=flag,
+        )
+        client: testclient.TestClient = testclient.TestClient(
+            app=application.ProjectKoiosApp.create_app(
+                configuration=isolated_control_configuration,
+                reference_catalog=provider,
+                reference_search=provider,
+            )
+        )
+        for url in (
+            "/api/references",
+            "/api/references/doc-01",
+            "/reference-search?query=example&limit=5",
+        ):
+            response: httpx2.Response = client.get(url=url)
+            assert response.status_code == 502
+            assert response.json() == {
+                "detail": "reference owner returned an invalid projection"
+            }
+
+    def test__resource_flags__records_require_exact_booleans(self) -> None:
+        """Reconstruct both record types with integer or text permissions.
+
+        Dataclasses call their real validation hooks on replacement. Values
+        equal to True or commonly read as false cannot stand for permission.
+        """
+        provider: _Library = _Library(
+            audience=library.ReferenceCatalogScope.CONTROL,
+            eligibility=models.ReferencePublicationEligibility.NOT_ESTABLISHED,
+        )
+        document: library.ReferenceLibraryDocumentDetail = provider.document(
+            document_id="doc-01", scope=library.ReferenceCatalogScope.CONTROL
+        )
+        hit: library.ReferenceLibrarySearchResult = provider.search(
+            query="example", limit=5, offset=0
+        ).results[0]
+        with pytest.raises(library.ReferenceLibraryMalformed):
+            dataclasses.replace(document, source_available=1)  # type: ignore[arg-type]
+        with pytest.raises(library.ReferenceLibraryMalformed):
+            dataclasses.replace(hit, transcript_available="false")  # type: ignore[arg-type]
+
+    def test__processing__only_implicit_control_reads_environment(
+        self,
+        *,
+        monkeypatch: pytest.MonkeyPatch,
+        isolated_control_configuration: config.ProjectKoiosAppConfiguration,
+    ) -> None:
+        """Discover processing paths only on explicit CONTROL startup.
+
+        Parameters
+        ----------
+        isolated_control_configuration
+            Explicit roots override the test setting until removed.
+        monkeypatch
+            An invalid optional root signals any unwanted environment read.
+            Explicit configuration, PUBLIC and OpenAPI must all ignore it.
+        """
+        monkeypatch.setenv(name="KOIOS_REFERENCE_CORPUS_ROOT", value="")
+        explicit: config.ReferencePageResolutionConfiguration = (
+            config.ReferencePageResolutionConfiguration()
+        )
+        assert explicit.corpus_root is None
+        application.ProjectKoiosApp.create_app(
+            configuration=isolated_control_configuration
+        )
+        implicit: config.ProjectKoiosAppConfiguration = dataclasses.replace(
+            isolated_control_configuration, reference_page_resolution=None
+        )
+        application.ProjectKoiosApp.create_app(
+            configuration=dataclasses.replace(
+                implicit, deployment_profile=config.DeploymentProfile.PUBLIC
+            )
+        )
+        with pytest.raises(ValueError, match="KOIOS_REFERENCE_CORPUS_ROOT"):
+            application.ProjectKoiosApp.create_app(configuration=implicit)
+
+    def test__reference_library__control_unconfigured(
+        self,
+        *,
+        isolated_control_configuration: config.ProjectKoiosAppConfiguration,
+    ) -> None:
         """Require missing providers to report unavailability, not zero hits.
 
         With no provider, valid reads return 503. Invalid query bounds are
         still a request error, independent of any live service.
+
+        Parameters
+        ----------
+        isolated_control_configuration
+            No resolver or document roots and no injected provider.
         """
         client: testclient.TestClient = testclient.TestClient(
             app=application.ProjectKoiosApp.create_app(
-                configuration=config.ProjectKoiosAppConfiguration(
-                    deployment_profile=config.DeploymentProfile.CONTROL
-                )
+                configuration=isolated_control_configuration
             )
         )
         assert client.get(url="/api/references").status_code == 503

@@ -78,21 +78,21 @@ class TestOwnerDependencyGraph:
         }
         assert sources["projectkoios-ingestion"] == {
             "git": "https://github.com/eragasa/projectkoios-references.git",
-            "rev": "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
+            "rev": "5df27a6b7953f331c1c115fad1887cb889f425cd",
             "subdirectory": "packages/ingestion",
         }
         assert sources["projectkoios-references"] == {
             "git": "https://github.com/eragasa/projectkoios-references.git",
-            "rev": "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
+            "rev": "5df27a6b7953f331c1c115fad1887cb889f425cd",
         }
         assert sources["projectkoios-integration-pybtex"] == {
             "git": "https://github.com/eragasa/projectkoios-references.git",
-            "rev": "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
+            "rev": "5df27a6b7953f331c1c115fad1887cb889f425cd",
             "subdirectory": "python/distributions/pybtex",
         }
         assert sources["projectkoios-search"] == {
             "git": "https://github.com/eragasa/projectkoios-references.git",
-            "rev": "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
+            "rev": "5df27a6b7953f331c1c115fad1887cb889f425cd",
             "subdirectory": "packages/search",
         }
         assert sources["projectkoios-courses"] == {
@@ -133,8 +133,8 @@ class TestOwnerDependencyGraph:
             "9617d96e6baca5b53f71c10845d786a58119b6c0",
             "44c809723a1e073970b9698a4d998e9c62901f6a",
             "430c31529f6c84d4ba468c8bfabbc10f45b2c996",
-            "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
-            "d56473de298cd2f61441a9c6f060aa844906754c",
+            "5df27a6b7953f331c1c115fad1887cb889f425cd",
+            "ef747f2da0a3bcf5a761971e28f7447a557ce8be",
             "e531cff8f65422d9c0cfab5aaa903c1ebdd778c0",
             "84b9182d5fffc594bae6520de49e77ee7e535cf8",
             "21820e9fb06306960187cd5853c8b5da45bdcd55",
@@ -147,6 +147,8 @@ class TestOwnerDependencyGraph:
             assert identity in ci_document
 
         retired_identities: tuple[str, ...] = (
+            "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def",
+            "d56473de298cd2f61441a9c6f060aa844906754c",
             "781bdb58ce8ce7a4860edc66abaf190b42c91236",
             "30db4756049b762ec6ea9962d205424a66d699e3",
             "233f36900b9b44c943ecc5e27f2968ad4bee97ad",

@@ -7,6 +7,7 @@ live provider availability, authorization, or scientific correctness.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import pathlib
@@ -89,6 +90,7 @@ _EXPECTED_PATHS: frozenset[str] = frozenset(
 )
 
 
+@pytest.mark.usefixtures("isolated_api_environment")
 class TestCombinedOpenApi:
     """Check HTTP vocabulary and capability boundaries at schema generation."""
 
@@ -139,6 +141,77 @@ class TestCombinedOpenApi:
             for path, item in schema["paths"].items()
         }
         assert observed_methods == expected_methods
+
+    def test__combined_openapi__binds_library_and_processing_responses(
+        self,
+    ) -> None:
+        """Check all ten reads against independent model and media choices.
+
+        These are wire expectations, not values copied from a second call to
+        the generator. A deterministic but incorrectly typed route must fail.
+        """
+        schema: dict[str, Any] = openapi.combined_openapi_schema()
+        paths: dict[str, Any] = schema["paths"]
+        document: str = "/transcript-processing/documents/{document_id}"
+        page: str = f"{document}/transcript/pages/{{physical_page}}"
+        expected: dict[str, str] = {
+            "/api/references": "ReferenceLibraryResponse",
+            "/api/references/{document_id}": (
+                "ReferenceLibraryDocumentDetailResponse"
+            ),
+            "/reference-search": "ReferenceSearchResponse",
+            "/transcript-processing/runs/active": (
+                "TranscriptProcessingRunResponse"
+            ),
+            f"{document}/pages/{{physical_page}}/evidence": (
+                "TranscriptProcessingPageEvidenceResponse"
+            ),
+            f"{document}/transcript": "TranscriptProcessingTranscriptResponse",
+            page: "TranscriptProcessingTranscriptPageResponse",
+        }
+        for path, model in expected.items():
+            responses: dict[str, Any] = paths[path]["get"]["responses"]
+            assert responses["200"]["content"] == {
+                "application/json": {
+                    "schema": {"$ref": f"#/components/schemas/{model}"}
+                }
+            }
+            assert (
+                schema["components"]["schemas"][model]["additionalProperties"]
+                is False
+            )
+        invalid: dict[str, Any] = paths["/reference-search"]["get"][
+            "responses"
+        ]["422"]
+        assert invalid["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/HTTPValidationError"
+        }
+        for path, media_type, maximum in (
+            (f"{document}/source", "application/pdf", 1_000_000_000),
+            (
+                f"{page}/equations/{{equation_id}}/image",
+                "image/png",
+                20_000_000,
+            ),
+            (f"{page}/figures/{{figure_id}}/image", "image/png", 20_000_000),
+        ):
+            ok: dict[str, Any] = paths[path]["get"]["responses"]["200"]
+            assert ok["content"] == {
+                media_type: {
+                    "schema": {
+                        "type": "string",
+                        "format": "binary",
+                        "minLength": 1,
+                        "x-maximum-bytes": maximum,
+                    }
+                }
+            }
+            headers: dict[str, Any] = ok["headers"]
+            assert headers["Content-Disposition"]["schema"]["const"] == "inline"
+            assert (
+                headers["X-Content-Type-Options"]["schema"]["const"]
+                == "nosniff"
+            )
 
     def test__combined_openapi__publishes_consumer_resolution_contract(
         self,
@@ -805,6 +878,7 @@ class TestCombinedOpenApi:
         self,
         *,
         tmp_path: pathlib.Path,
+        isolated_control_configuration: config.ProjectKoiosAppConfiguration,
     ) -> None:
         """Check independent defaults for an empty CONTROL installation.
 
@@ -812,10 +886,12 @@ class TestCombinedOpenApi:
         ----------
         tmp_path
             Isolated empty organizer store; no live services are needed.
+        isolated_control_configuration
+            No resolver or other optional backing stores.
         """
         app: fastapi.FastAPI = application.ProjectKoiosApp.create_app(
-            configuration=config.ProjectKoiosAppConfiguration(
-                deployment_profile=config.DeploymentProfile.CONTROL,
+            configuration=dataclasses.replace(
+                isolated_control_configuration,
                 organizer=config.OrganizerConfiguration(
                     catalog_path=tmp_path / "organizer.sqlite3"
                 ),
@@ -905,8 +981,10 @@ class RejectSimulationImports(MetaPathFinder):
 sys.meta_path.insert(0, RejectSimulationImports())
 from projectkoios.api.app import ProjectKoiosApp
 from projectkoios.api.config import (
+    ConsumerReferenceResolutionConfiguration,
     DeploymentProfile,
     EquationReviewConfiguration,
+    ReferencePageResolutionConfiguration,
     EquationReviewDocumentConfiguration,
     ProjectKoiosAppConfiguration,
     TranscriptConfiguration,
@@ -915,6 +993,11 @@ root = Path.cwd() / "deliberately-unavailable-test-root"
 app = ProjectKoiosApp.create_app(
     configuration=ProjectKoiosAppConfiguration(
         deployment_profile=DeploymentProfile.CONTROL,
+        consumer_reference_resolution=ConsumerReferenceResolutionConfiguration(
+            database_root=None, database_name="resolver.sqlite3",
+            crossref_mailto=None, openalex_api_key=None,
+        ),
+        reference_page_resolution=ReferencePageResolutionConfiguration(),
         equation_review=EquationReviewConfiguration(
             pizzi2020=EquationReviewDocumentConfiguration(
                 document_root=root / "document",

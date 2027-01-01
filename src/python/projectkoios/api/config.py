@@ -87,20 +87,36 @@ class ReferencePageResolutionConfiguration(base.DataObjectModel):
         Optional page enrichment tree, independent of basic transcripts.
     """
 
-    corpus_root: Path | None = field(
-        default_factory=lambda: _configured_optional_root(
+    corpus_root: Path | None = None
+    resolution_root: Path | None = None
+    multimodal_root: Path | None = None
+
+
+def configured_reference_page_resolution() -> (
+    ReferencePageResolutionConfiguration
+):
+    """Read the selected processing roots at CONTROL startup only.
+
+    Returns
+    -------
+    ReferencePageResolutionConfiguration
+        Explicit immutable root values without attempting to open stores.
+
+    Raises
+    ------
+    ValueError
+        An environment setting was supplied but empty.
+    """
+    return ReferencePageResolutionConfiguration(
+        corpus_root=_configured_optional_root(
             variable="KOIOS_REFERENCE_CORPUS_ROOT"
-        )
-    )
-    resolution_root: Path | None = field(
-        default_factory=lambda: _configured_optional_root(
+        ),
+        resolution_root=_configured_optional_root(
             variable="KOIOS_REFERENCE_PAGE_RESOLUTION_ROOT"
-        )
-    )
-    multimodal_root: Path | None = field(
-        default_factory=lambda: _configured_optional_root(
+        ),
+        multimodal_root=_configured_optional_root(
             variable="KOIOS_REFERENCE_MULTIMODAL_ROOT"
-        )
+        ),
     )
 
 

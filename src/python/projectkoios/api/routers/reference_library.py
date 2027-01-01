@@ -217,7 +217,15 @@ def create_reference_search_router(
         except library.ReferenceSearchQueryInvalid as error:
             raise fastapi.HTTPException(
                 status_code=fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="reference search query is invalid",
+                # Match FastAPI's advertised HTTPValidationError without
+                # echoing rejected query text or backend diagnostics.
+                detail=[
+                    {
+                        "loc": ["query", "query"],
+                        "msg": "reference search query is invalid",
+                        "type": "value_error",
+                    }
+                ],
             ) from error
         except (
             library.ReferenceLibraryMalformed,
@@ -261,6 +269,10 @@ class _ReferenceProjection:
             raise library.ReferenceLibraryMalformed
         # Even an eligible record does not authorize publication of private
         # index coverage, operational reasons or processing links.
+        library.ReferenceResourceAvailability.validate_permissions(
+            source=document.source_available,
+            transcript=document.transcript_available,
+        )
         control: bool = scope is library.ReferenceCatalogScope.CONTROL
         document_id: str = str(document.document_id)
         encoded_id: str = urlparse.quote(string=document_id, safe="")
@@ -359,6 +371,10 @@ class _ReferenceProjection:
         ReferenceSearchResultResponse
             Cited page with links scoped to the returned document.
         """
+        library.ReferenceResourceAvailability.validate_permissions(
+            source=result.source_available,
+            transcript=result.transcript_available,
+        )
         document_id: str = str(result.document_id)
         physical_page: int = result.physical_page
         encoded_id: str = urlparse.quote(string=document_id, safe="")

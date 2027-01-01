@@ -41,6 +41,13 @@ class PublicReferenceCatalog:
         -------
         tuple of ReferenceLibraryDocument
             Publication-eligible metadata without private resource links.
+
+        Raises
+        ------
+        ReferenceLibraryUnavailable, ReferenceLibraryNotFound
+            The public reader cannot serve this scope or selection.
+        ReferenceLibraryMalformed
+            An owner record is not suitable for publication.
         """
         return self._read(scope=scope, document_id=None)
 
@@ -63,6 +70,10 @@ class PublicReferenceCatalog:
         ------
         ReferenceLibraryNotFound
             No visible record has that ID.
+        ReferenceLibraryUnavailable
+            The scope is private or the owner cannot be read.
+        ReferenceLibraryMalformed
+            Identity, cardinality or publication requirements failed.
         """
         records: tuple[library.ReferenceLibraryDocumentDetail, ...] = (
             self._read(scope=scope, document_id=document_id)
@@ -87,6 +98,13 @@ class PublicReferenceCatalog:
         -------
         tuple of ReferenceLibraryDocumentDetail
             Owner-ordered results for the current registry.
+
+        Raises
+        ------
+        ReferenceLibraryUnavailable, ReferenceLibraryNotFound
+            The public reader cannot serve this scope or selection.
+        ReferenceLibraryMalformed
+            An owner record cannot be safely projected.
         """
         if scope is not library.ReferenceCatalogScope.PUBLIC:
             raise library.ReferenceLibraryUnavailable
@@ -125,6 +143,11 @@ class PublicReferenceCatalog:
         -------
         ReferenceLibraryDocumentDetail
             Closed display vocabulary with no private search or file access.
+
+        Raises
+        ------
+        ReferenceLibraryMalformed
+            Publication, title or vocabulary requirements are not satisfied.
         """
         if record.publication_eligibility != "eligible" or record.title is None:
             raise library.ReferenceLibraryMalformed

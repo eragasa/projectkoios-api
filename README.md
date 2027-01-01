@@ -49,13 +49,43 @@ adapts the pinned References `ReferenceDocumentReader` for injection through
 `ProjectKoiosApp.create_app(reference_catalog=...)`. That reader currently
 admits **no** public documents. No registry or store is discovered on disk.
 
-CONTROL requires an explicit `reference_catalog` provider with owner-verified
-coverage and an explicit `reference_search` provider for `GET /reference-search`.
-Queries are bounded to 256 characters, 16 terms, 50 hits and offset 1000.
-Providers must bind links to the matching document ID and filename, not just
-the run position. Missing providers return `503`, not a fabricated empty index.
-The pinned Search package does not supply the prototype `PageSearchIndex` API;
-no legacy index path, generic search fallback or database adapter is enabled.
+CONTROL can opt into one in-memory `projectkoios.search.reference_library.ControlReferenceLibrary`
+snapshot for both catalog reads and `GET /reference-search`. Supply the inputs
+at application startup, not through an HTTP request:
+
+```python
+from projectkoios.api.app import ProjectKoiosApp
+from projectkoios.api.config import DeploymentProfile, ProjectKoiosAppConfiguration
+from projectkoios.api.reference_library import ControlReferenceLibraryInputs
+
+app = ProjectKoiosApp.create_app(
+    configuration=ProjectKoiosAppConfiguration(
+        deployment_profile=DeploymentProfile.CONTROL,
+    ),
+    control_reference_library=ControlReferenceLibraryInputs(
+        reader=reader, crosswalk=trusted_crosswalk, index=indexed_projections,
+    ),
+)
+```
+
+`reader` is an authorized `ReferenceDocumentReader`. The independent, trusted
+`LibraryCrosswalk` must bind its complete registry ID and every document ID
+and filename to indexed, pending or excluded status. Only indexed rows have
+unique projection result pins. Supply a tuple of `IndexedProjection` records
+with matching keys and fresh `PageProjectionChunkingRequest` evidence for
+exactly those pins. Never infer admission from the index, filenames or queue
+order. `()` declares no indexed rows; `None` means missing evidence. Rebuild
+the application to replace the snapshot. PUBLIC ignores these CONTROL inputs.
+
+Existing `reference_catalog` and `reference_search` ports remain available
+instead of the snapshot; mixing them with it in CONTROL is a startup error.
+No provider or missing storage/admission inputs return `503`. Inconsistent
+evidence or unrepresentable owner statuses fail the whole snapshot with `502`;
+unknown documents return `404` after admission. Invalid queries return `422`
+(1–256 characters, 1–16 terms, limit 1–50, offset 0–1000). No store discovery
+or generic search fallback runs. The snapshot adapter always withholds PDF,
+transcript and reader links: search evidence does not independently verify
+a selected processing run, matching ID and basename, or file availability.
 The combined OpenAPI document describes HTTP contracts, not backend readiness.
 
 Only CONTROL constructs the read-only `/transcript-processing` routes. Set
@@ -68,6 +98,19 @@ read completed pages. `KOIOS_REFERENCE_MULTIMODAL_ROOT` optionally enables
 page-scoped `/equations/{equation_id}/image` and `/figures/{figure_id}/image`
 under the transcript page. Images require matching owner digests. These
 routes neither start processing nor authorize publication.
+
+The legacy queue records page updates, not a run ID or creation time. Its
+`started_at_utc` is an estimate from the earliest remaining page update;
+`run_id` is a display label derived from that estimate. Both can change
+within the same selection, as can elapsed time. Do not persist or join on
+this label. Stable run identity requires an authoritative owner contract.
+
+The API verifies the complete PDF against the selected SHA-256 before serving
+any range. Allow request-local temporary space for a verified copy (up to
+1 GB per concurrent source request). Transcript reads reconcile the whole
+page sequence against document size and queued evidence before filtering.
+Optional enrichment is withheld on failed phases. A malformed projection
+returns a fixed `502`, not a partial result or owner diagnostics.
 
 ## Public course catalog
 

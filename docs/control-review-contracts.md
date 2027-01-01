@@ -13,8 +13,8 @@ bound atomically to:
   `44c809723a1e073970b9698a4d998e9c62901f6a` (tree
   `430c31529f6c84d4ba468c8bfabbc10f45b2c996`); and
 - consolidated References workspace
-  `c67eff7b7daf73834c8a6bd03a0aa0e8269d8def` (tree
-  `d56473de298cd2f61441a9c6f060aa844906754c`) as the single source for
+  `5df27a6b7953f331c1c115fad1887cb889f425cd` (tree
+  `ef747f2da0a3bcf5a761971e28f7447a557ce8be`) as the single source for
   References, Ingestion, Search and the Pybtex integration.
 
 Applications `c57124f` retires its unsupported citation-document
@@ -338,7 +338,7 @@ Dependency sources are declared directly because `uv` does not inherit source
 mappings from another package. Project Koios is pinned to `0.2.1` at exact
 compatibility revision `44c809723a1e073970b9698a4d998e9c62901f6a`.
 References, Ingestion, Search and Pybtex integration resolve from consolidated
-workspace revision `c67eff7b7daf73834c8a6bd03a0aa0e8269d8def`, at the root,
+workspace revision `5df27a6b7953f331c1c115fad1887cb889f425cd`, at the root,
 `packages/ingestion`, `packages/search` and `python/distributions/pybtex`,
 respectively. There is no mixed
 standalone Ingestion/Search graph, compatibility override, API dependency, or

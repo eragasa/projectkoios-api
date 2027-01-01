@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+from collections.abc import Iterator
 from typing import Annotated, Any
 
 import fastapi
@@ -83,7 +84,7 @@ def create_transcript_processing_router(
     APIRouter
         Processing routes with sanitized owner failures and bounded media.
     """
-    projection: _ProcessingResponse = _ProcessingResponse()
+    projection: _ProcessingHttpAdapter = _ProcessingHttpAdapter()
     router: fastapi.APIRouter = fastapi.APIRouter(
         prefix="/transcript-processing",
         tags=["transcript-processing"],
@@ -115,6 +116,40 @@ def create_transcript_processing_router(
             raise projection.malformed() from error
         except processing.TranscriptProcessingUnavailable as error:
             raise projection.unavailable() from error
+
+    def verified_pdf(*, document_id: RunDocumentPath) -> Iterator[pathlib.Path]:
+        """Keep a verified snapshot until ASGI finishes or aborts delivery.
+
+        Parameters
+        ----------
+        document_id
+            Short document identity in the selected owner scope.
+
+        Yields
+        ------
+        Path
+            Request-private snapshot for full and partial PDF responses.
+
+        Raises
+        ------
+        HTTPException
+            The document is absent, malformed or unavailable.
+        """
+        try:
+            with repository.verified_source(
+                document_id=str(document_id)
+            ) as path:
+                yield path
+        except processing.TranscriptProcessingNotFound as error:
+            raise projection.not_found(
+                detail="transcript processing source was not found"
+            ) from error
+        except processing.TranscriptProcessingMalformed as error:
+            raise projection.malformed() from error
+        except processing.TranscriptProcessingUnavailable as error:
+            raise projection.unavailable() from error
+
+    snapshot = fastapi.Depends(dependency=verified_pdf)
 
     @router.get(
         path="/documents/{document_id}/source",
@@ -153,7 +188,9 @@ def create_transcript_processing_router(
             **_PROVIDER_RESPONSES,
         },
     )
-    def source(*, document_id: RunDocumentPath) -> responses.FileResponse:
+    def source(
+        *, source_path: pathlib.Path = snapshot
+    ) -> responses.FileResponse:
         """Stream the selected PDF inline without revealing the local path.
 
         Parameters
@@ -165,19 +202,10 @@ def create_transcript_processing_router(
         -------
         FileResponse
             Inline PDF response with sniffing disabled.
+        \f
+        The HTTP parameter above is consumed by verified_pdf. FastAPI injects
+        its verified snapshot as source_path for this request only.
         """
-        try:
-            source_path: pathlib.Path = repository.source_path(
-                document_id=str(document_id)
-            )
-        except processing.TranscriptProcessingNotFound as error:
-            raise projection.not_found(
-                detail="transcript processing source was not found"
-            ) from error
-        except processing.TranscriptProcessingMalformed as error:
-            raise projection.malformed() from error
-        except processing.TranscriptProcessingUnavailable as error:
-            raise projection.unavailable() from error
         return responses.FileResponse(
             path=source_path,
             media_type="application/pdf",
@@ -418,7 +446,7 @@ def create_transcript_processing_router(
     return router
 
 
-class _ProcessingResponse:
+class _ProcessingHttpAdapter:
     """Constrain image selection and sanitize processing failures."""
 
     def enrichment_image(

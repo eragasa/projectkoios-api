@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import projectkoios.api.config as config
 import projectkoios.api.reference_library as library
 import projectkoios.api.routers.reference_library as library_routes
 from fastapi import FastAPI
@@ -16,7 +17,6 @@ from projectkoios.api.citation_review import CitationReviewRepository
 from projectkoios.api.config import (
     DeploymentProfile,
     ProjectKoiosAppConfiguration,
-    ReferencePageResolutionConfiguration,
 )
 from projectkoios.api.course_reference_authority import (
     CourseReferenceAuthorityHttpActionsCreateActionizer,
@@ -112,6 +112,8 @@ class ProjectKoiosApp:
         *,
         reference_catalog: library.ReferenceCatalogProvider | None = None,
         reference_search: library.ReferenceSearchProvider | None = None,
+        control_reference_library: library.ControlReferenceLibraryInputs
+        | None = None,
     ) -> None:
         """Construct the profile once, before accepting any request.
 
@@ -130,6 +132,14 @@ class ProjectKoiosApp:
         reference_catalog, reference_search
             Audience-aware library and private page index. Missing providers
             must not trigger backend discovery or expose unreviewed records.
+        control_reference_library
+            Optional CONTROL snapshot instead of separate library ports.
+            PUBLIC neither constructs the provider nor inspects its inputs.
+
+        Raises
+        ------
+        ValueError
+            CONTROL requested both a snapshot and separate library ports.
         """
         self.configuration: ProjectKoiosAppConfiguration = (
             configuration or ProjectKoiosAppConfiguration()
@@ -184,6 +194,19 @@ class ProjectKoiosApp:
         self.app.include_router(create_projects_router(self.projects))
         self.app.include_router(create_publications_router(self.publications))
 
+        if control_profile and control_reference_library is not None:
+            if reference_catalog is not None or reference_search is not None:
+                raise ValueError("choose one CONTROL reference library source")
+            import projectkoios.api.control_reference_library as control_library
+
+            # Never mix one registry's catalog with another snapshot's hits.
+            adapter: control_library.ControlReferenceLibraryAdapter = (
+                control_library.ControlReferenceLibraryAdapter(
+                    inputs=control_reference_library
+                )
+            )
+            reference_catalog = adapter
+            reference_search = adapter
         if reference_catalog is None:
             reference_catalog = library.UnavailableReferenceLibraryProvider()
         self.app.include_router(
@@ -295,8 +318,8 @@ class ProjectKoiosApp:
         Parameters
         ----------
         search
-            Owner-backed page search, not the general search service. The
-            pinned Search package has no compatible page-index constructor.
+            Owner-backed page search, not the general search service.
+            Missing configuration must never trigger discovery.
         """
         import projectkoios.api.routers.transcript_processing as routes
         import projectkoios.api.transcript_processing as processing
@@ -312,7 +335,7 @@ class ProjectKoiosApp:
             router=routes.create_transcript_processing_router(
                 repository=processing.TranscriptProcessingRepository(
                     configuration=self.configuration.reference_page_resolution
-                    or ReferencePageResolutionConfiguration()
+                    or config.configured_reference_page_resolution()
                 )
             )
         )
@@ -456,6 +479,8 @@ class ProjectKoiosApp:
         *,
         reference_catalog: library.ReferenceCatalogProvider | None = None,
         reference_search: library.ReferenceSearchProvider | None = None,
+        control_reference_library: library.ControlReferenceLibraryInputs
+        | None = None,
     ) -> FastAPI:
         """Build an ASGI application with the same ports as the constructor.
 
@@ -473,6 +498,9 @@ class ProjectKoiosApp:
             Optional candidate lookup service.
         reference_catalog, reference_search
             Catalog for the deployment audience and CONTROL-only page search.
+        control_reference_library
+            Explicit CONTROL-only reader, crosswalk and projection inventory.
+            Do not combine with separate CONTROL library ports.
 
         Returns
         -------
@@ -492,5 +520,6 @@ class ProjectKoiosApp:
             consumer_reference_resolver=consumer_reference_resolver,
             reference_catalog=reference_catalog,
             reference_search=reference_search,
+            control_reference_library=control_reference_library,
         )
         return projectkoios_app.app

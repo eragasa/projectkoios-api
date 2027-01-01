@@ -83,8 +83,8 @@ projectkoios = { git = "https://github.com/eragasa/projectkoios.git", rev = "44c
 projectkoios-agent = { path = "../projectkoios-agent", editable = true }
 projectkoios-applications = { git = "https://github.com/eragasa/projectkoios-applications.git", rev = "c57124fc2063486bb846c4c2205235d63fb1bc57" }
 projectkoios-courses = { git = "https://github.com/eragasa/projectkoios-courses.git", rev = "74174dc698a2a7c7d0ee09d80ea39a867d02fe62" }
-projectkoios-ingestion = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def", subdirectory = "packages/ingestion" }
+projectkoios-ingestion = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "5df27a6b7953f331c1c115fad1887cb889f425cd", subdirectory = "packages/ingestion" }
 projectkoios-obsidian = { path = "../projectkoios-obsidian", editable = true }
-projectkoios-references = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def" }
-projectkoios-integration-pybtex = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def", subdirectory = "python/distributions/pybtex" }
-projectkoios-search = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "c67eff7b7daf73834c8a6bd03a0aa0e8269d8def", subdirectory = "packages/search" }
+projectkoios-references = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "5df27a6b7953f331c1c115fad1887cb889f425cd" }
+projectkoios-integration-pybtex = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "5df27a6b7953f331c1c115fad1887cb889f425cd", subdirectory = "python/distributions/pybtex" }
+projectkoios-search = { git = "https://github.com/eragasa/projectkoios-references.git", rev = "5df27a6b7953f331c1c115fad1887cb889f425cd", subdirectory = "packages/search" }

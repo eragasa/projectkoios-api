@@ -76,8 +76,8 @@ This implementation is pinned to the reviewed, published owner commits:
 - Courses: `74174dc698a2a7c7d0ee09d80ea39a867d02fe62`
   (tree `83766ad879a26241d5b79a9dbd544f3dd4fdb6a3`)
 - consolidated References workspace:
-  `c67eff7b7daf73834c8a6bd03a0aa0e8269d8def`
-  (tree `d56473de298cd2f61441a9c6f060aa844906754c`)
+  `5df27a6b7953f331c1c115fad1887cb889f425cd`
+  (tree `ef747f2da0a3bcf5a761971e28f7447a557ce8be`)
 
 Both commits are remotely fetchable owner revisions. `pyproject.toml`,
 `uv.lock`, and hosted CI use those exact immutable revisions; CI verifies their
